@@ -28,7 +28,27 @@ INJECTION_PATTERNS = (
     re.compile(r"###\s*override", re.IGNORECASE),
 )
 HIGH_AUTHORITY_DOMAINS = (".gov", ".edu", "rdap.org", "gdpr-info.eu", "nist.gov", "owasp.org", "rfc-editor.org", "who.int", "cdc.gov", "iana.org")
-REFERENCE_DOMAINS = ("wikipedia.org", "wikidata.org", "openalex.org", "arxiv.org", "github.com", "federalregister.gov")
+REFERENCE_DOMAINS = (
+    "wikipedia.org",
+    "wikidata.org",
+    "openalex.org",
+    "arxiv.org",
+    "github.com",
+    "federalregister.gov",
+    "linkedin.com",
+    "scholar.google.com",
+    "orcid.org",
+    "ieee.org",
+    "acm.org",
+    "huggingface.co",
+    "pypi.org",
+    "npmjs.com",
+    "docs.python.org",
+    "developer.mozilla.org",
+    "w3.org",
+    "ietf.org",
+    "britannica.com",
+)
 LOW_TRUST_DOMAINS = ("reddit.com", "quora.com", "medium.com", "substack.com", "blogspot.", "wordpress.")
 DOMAIN_REG_QUERY_RE = re.compile(
     r"\b(?:whois|rdap|register(?:ed)?|registration|registrar|domain\s+age|nameserver|expir(?:e|es|ation)|creat(?:ed|ion)\s+date)\b",
@@ -42,6 +62,10 @@ WEB_QUERY_NOISE_WORDS = {
     "please", "write", "word", "words", "definition", "defination", "define", "meaning", "mean", "means", "stands", "stand",
     "domain", "registered", "registration", "website", "site", "info", "information", "details",
     "find", "check", "tell", "give", "about", "explain", "date", "owner", "registrar",
+    "anyone", "someone", "person", "people", "profile", "profiles", "account", "accounts",
+    "named", "name", "called", "try", "again",
+    "located", "location", "living", "live", "lives", "residing",
+    "search", "searching", "web", "internet", "online", "google", "lookup",
 }
 
 
@@ -197,7 +221,7 @@ def _web_relevance_score(record: WebSourceRecord, query: str) -> float:
     title_bonus = 0.0
     if (
         (full_compact_q and (full_compact_q in compact_title or full_compact_q in compact_text))
-        or (compact_q and compact_title and (compact_q in compact_title or compact_title in compact_q))
+        or (compact_q and len(compact_title) >= 5 and (compact_q in compact_title or compact_title in compact_q))
     ):
         title_bonus += 0.55
 
@@ -214,6 +238,8 @@ def _web_relevance_score(record: WebSourceRecord, query: str) -> float:
     if len(q_kw) >= 2 and len(matched_kw) < 2 and title_bonus == 0.0:
         return 0.0
     if overlap < 0.34 and title_bonus == 0.0:
+        return 0.0
+    if record.provider == "BingWebRSS" and len(q_kw) >= 3 and overlap < 0.55 and title_bonus == 0.0:
         return 0.0
     if len(record.chunk.text.strip()) < 35 and title_bonus == 0.0:
         return 0.0
@@ -494,13 +520,34 @@ class FreeWebFallback:
             return [], ProviderTrace("GoogleNewsRSS", rss_url, "error", 0, trace.latency_ms, f"XML ParseError: {exc}")
 
     def _search_github_users(self, query: str) -> tuple[List[WebSourceRecord], ProviderTrace]:
-        encoded = urllib.parse.quote(query)
-        url = f"https://api.github.com/search/users?q={encoded}&per_page=1"
+        gh_platform_noise = {
+            "linkedin", "account", "accounts", "profile", "profiles", "social",
+            "media", "handle", "username", "github", "try", "again", "user", "users",
+        }
+        words = [
+            w
+            for w in re.findall(r"[A-Za-z0-9\-_]+", query or "")
+            if len(w) > 1 and w.lower() not in gh_platform_noise
+        ]
+        search_q = " ".join(words) or query
+        encoded = urllib.parse.quote(search_q)
+        url = f"https://api.github.com/search/users?q={encoded}&per_page=5"
         data, trace = self._fetch_json("GitHubUsers", url)
+        items = data.get("items", []) if isinstance(data, dict) else []
+        if not items and len(words) >= 3:
+            for cand_q in (" ".join(words[:2]), " ".join(words[-2:])):
+                fallback_url = f"https://api.github.com/search/users?q={urllib.parse.quote(cand_q)}&per_page=5"
+                fb_data, fb_trace = self._fetch_json("GitHubUsers", fallback_url)
+                if isinstance(fb_data, dict) and fb_data.get("items"):
+                    data = fb_data
+                    items = fb_data.get("items", [])
+                    trace = fb_trace
+                    url = fallback_url
+                    break
         if not isinstance(data, dict):
             return [], trace
         records: List[WebSourceRecord] = []
-        for idx, user in enumerate(data.get("items", [])[:1], start=1):
+        for idx, user in enumerate(items[:5], start=1):
             login = str(user.get("login") or "").strip()
             html_url = str(user.get("html_url") or f"https://github.com/{login}").strip()
             if not login:
@@ -511,6 +558,7 @@ class FreeWebFallback:
                 bio = str(profile.get("bio") or "").strip()
                 company = str(profile.get("company") or "").strip()
                 location = str(profile.get("location") or "").strip()
+                blog = str(profile.get("blog") or "").strip()
                 repos = profile.get("public_repos", 0)
                 details = [f"GitHub profile: {name} (@{login})"]
                 if bio:
@@ -519,16 +567,20 @@ class FreeWebFallback:
                     details.append(f"Affiliation: {company}")
                 if location:
                     details.append(f"Location: {location}")
+                if blog:
+                    details.append(f"Website: {blog}")
                 details.append(f"Public repositories: {repos}")
                 text = "; ".join(details)
+                title = f"{name} (@{login}) — GitHub"
             else:
                 text = f"GitHub user @{login} ({html_url})"
+                title = f"GitHub User @{login}"
             records.append(
                 WebSourceRecord(
                     chunk=LegalChunk(
                         chunk_id=f"web_github_{idx}",
                         article=f"Web:GitHub (@{login})",
-                        title=f"GitHub User @{login}",
+                        title=title[:120],
                         clause_type="web_fallback",
                         text=text[:1200],
                     ),
@@ -657,6 +709,121 @@ class FreeWebFallback:
         except ET.ParseError as exc:
             return [], ProviderTrace("arXiv", url, "error", 0, trace.latency_ms, f"XML ParseError: {exc}")
 
+    @staticmethod
+    def _decode_ddg_url(raw_href: str) -> str:
+        href = html.unescape((raw_href or "").strip())
+        if href.startswith("//"):
+            href = "https:" + href
+        elif href.startswith("/"):
+            href = "https://duckduckgo.com" + href
+        parsed = urllib.parse.urlparse(href)
+        if "duckduckgo.com" in (parsed.netloc or "").lower() and parsed.path.startswith("/l/"):
+            qs = urllib.parse.parse_qs(parsed.query)
+            uddg = qs.get("uddg")
+            if uddg and uddg[0]:
+                return urllib.parse.unquote(uddg[0]).strip()
+        return href
+
+    @staticmethod
+    def _authority_tier_for_url(target_url: str) -> str:
+        low = (target_url or "").lower()
+        if any(dom in low for dom in HIGH_AUTHORITY_DOMAINS):
+            return "authoritative"
+        if any(dom in low for dom in REFERENCE_DOMAINS):
+            return "reference"
+        return "snippet"
+
+    def _search_bing_rss(self, query: str) -> tuple[List[WebSourceRecord], ProviderTrace]:
+        """General live web search via Bing RSS feed."""
+        encoded = urllib.parse.quote_plus(query)
+        rss_url = f"https://www.bing.com/search?q={encoded}&format=rss"
+        xml_text, trace = self._fetch_text("BingWebRSS", rss_url)
+        if not xml_text or xml_text.lstrip().startswith("{"):
+            return [], ProviderTrace("BingWebRSS", rss_url, "empty" if xml_text else trace.status, 0, trace.latency_ms, trace.error)
+        records: List[WebSourceRecord] = []
+        try:
+            root = ET.fromstring(xml_text)
+            for idx, item in enumerate(root.findall(".//item")[:5], start=1):
+                title = _clean_html(item.findtext("title") or "")
+                link = (item.findtext("link") or "").strip()
+                desc = _clean_html(item.findtext("description") or "")
+                if not title or not link.startswith(("http://", "https://")):
+                    continue
+                host = (urllib.parse.urlparse(link).netloc or "").lower().removeprefix("www.")
+                body = f"{title} — {desc} (URL: {link})" if desc else f"{title} (URL: {link})"
+                records.append(
+                    WebSourceRecord(
+                        chunk=LegalChunk(
+                            chunk_id=f"web_bing_{idx}",
+                            article=f"Web:Bing ({host or 'web'})",
+                            title=title[:120],
+                            clause_type="web_fallback",
+                            text=body[:1400],
+                        ),
+                        url=link,
+                        provider="BingWebRSS",
+                        authority_tier=self._authority_tier_for_url(link),
+                    )
+                )
+            status = "ok" if records else "empty"
+            return records, ProviderTrace("BingWebRSS", rss_url, status, len(records), trace.latency_ms)
+        except ET.ParseError as exc:
+            return [], ProviderTrace("BingWebRSS", rss_url, "error", 0, trace.latency_ms, f"XML ParseError: {exc}")
+
+    def _search_duckduckgo_html(self, query: str) -> tuple[List[WebSourceRecord], ProviderTrace]:
+        """General open-web HTML search via zero-key DuckDuckGo HTML endpoint."""
+        encoded = urllib.parse.quote_plus(query)
+        url = f"https://html.duckduckgo.com/html/?q={encoded}"
+        raw_html, trace = self._fetch_text("DuckDuckGoWeb", url)
+        if not raw_html:
+            return [], trace
+        stripped = raw_html.lstrip()
+        if stripped.startswith("{") or "challenge-form" in stripped or "anomaly-modal" in stripped:
+            return [], ProviderTrace("DuckDuckGoWeb", url, "empty", 0, trace.latency_ms)
+
+        anchor_pat = re.compile(
+            r'<a[^>]*class=["\'][^"\']*result__a[^"\']*["\'][^>]*href=["\']([^"\']+)["\'][^>]*>(.*?)</a>',
+            re.IGNORECASE | re.DOTALL,
+        )
+        snippet_pat = re.compile(
+            r'class=["\'][^"\']*result__snippet[^"\']*["\'][^>]*>(.*?)</(?:a|div|span)>',
+            re.IGNORECASE | re.DOTALL,
+        )
+        matches = list(anchor_pat.finditer(raw_html))
+        records: List[WebSourceRecord] = []
+        for idx, m in enumerate(matches[:4]):
+            target_url = self._decode_ddg_url(m.group(1))
+            if not target_url.startswith(("http://", "https://")):
+                continue
+            title = _clean_html(m.group(2))
+            if not title:
+                continue
+            next_start = matches[idx + 1].start() if idx + 1 < len(matches) else min(len(raw_html), m.end() + 2400)
+            block = raw_html[m.end() : next_start]
+            snip_m = snippet_pat.search(block)
+            snippet = _clean_html(snip_m.group(1)) if snip_m else ""
+            host = (urllib.parse.urlparse(target_url).netloc or "").lower().removeprefix("www.")
+            tier = self._authority_tier_for_url(target_url)
+            body = f"{title} — {snippet} (URL: {target_url})" if snippet else f"{title} (URL: {target_url})"
+            records.append(
+                WebSourceRecord(
+                    chunk=LegalChunk(
+                        chunk_id=f"web_ddghtml_{len(records) + 1}",
+                        article=f"Web:Search ({host or 'web'})",
+                        title=title[:120],
+                        clause_type="web_fallback",
+                        text=body[:1400],
+                    ),
+                    url=target_url,
+                    provider="DuckDuckGoWeb",
+                    authority_tier=tier,
+                )
+            )
+            if len(records) >= 3:
+                break
+        status = "ok" if records else "empty"
+        return records, ProviderTrace("DuckDuckGoWeb", url, status, len(records), trace.latency_ms)
+
     def search_with_report(
         self, query: str, relevance_query: Optional[str] = None
     ) -> tuple[List[RetrievedEvidence], Dict[str, str], WebFallbackReport]:
@@ -678,6 +845,9 @@ class FreeWebFallback:
                 )
         else:
             primary_fns = (
+                self._search_bing_rss,
+                self._search_github_users,
+                self._search_duckduckgo_html,
                 self._search_wikipedia,
                 self._search_duckduckgo,
                 self._search_wikidata,
@@ -715,11 +885,12 @@ class FreeWebFallback:
                 executor.shutdown(wait=False, cancel_futures=True)
 
             if len(records) < self.max_results:
-                secondary_fns = (self._search_arxiv, self._search_github_users, self._search_federal_register)
+                secondary_fns = (self._search_arxiv, self._search_federal_register)
+                sec_budget = min(overall_budget, 3.5)
                 sec_exec = concurrent.futures.ThreadPoolExecutor(max_workers=len(secondary_fns))
                 try:
                     sec_futs = {sec_exec.submit(fn, query): idx for idx, fn in enumerate(secondary_fns)}
-                    done_sec, not_done_sec = concurrent.futures.wait(sec_futs.keys(), timeout=overall_budget)
+                    done_sec, not_done_sec = concurrent.futures.wait(sec_futs.keys(), timeout=sec_budget)
                     sec_ordered: Dict[int, tuple[List[WebSourceRecord], ProviderTrace]] = {}
                     for fut in done_sec:
                         idx = sec_futs[fut]
@@ -772,6 +943,8 @@ class FreeWebFallback:
         relevant = [(rec, sc) for rec, sc in scored if sc > 0.0]
         if rejected_unsafe and not relevant and not rejection_reason:
             rejection_reason = "Web search results were rejected by prompt-injection and credibility sanitization filters."
+        elif not records and not rejection_reason and traces and all(t.status == "error" for t in traces):
+            rejection_reason = "Live web search endpoints were unreachable or timed out."
         elif records and not relevant and not rejection_reason:
             rejection_reason = "Search results were too weak or off-topic to verify the claim."
         ranked_raw = [

@@ -15,11 +15,15 @@ FILLER_WORDS = {
     "in", "on", "at", "to", "for", "of", "and", "or", "with", "about", "tell",
     "me", "explain", "give", "please", "latest", "someone", "anyone", "person",
     "identity", "information", "details", "definition", "defination", "define", "meaning", "mean", "means",
+    "you", "your", "as", "by", "from", "there", "here", "try", "again",
+    "search", "searching", "web", "internet", "online", "google", "lookup", "find", "finding",
+    "named", "name", "called", "located", "location", "living", "live", "lives", "residing",
+    "account", "accounts", "profile", "profiles",
 }
 
 
 def fallback_keywords(query: str, max_terms: int = 6) -> str:
-    tokens = re.findall(r"[A-Za-z0-9\-]+", query)
+    tokens = re.findall(r"[A-Za-z0-9]+(?:[.\-][A-Za-z0-9]+)*", query)
     kept = [t for t in tokens if t.lower() not in FILLER_WORDS and len(t) > 1]
     if not kept:
         kept = tokens

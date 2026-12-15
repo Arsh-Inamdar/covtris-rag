@@ -38,25 +38,51 @@ FINAL_DELIM_RE = re.compile(
 
 META_FIRST_PERSON_PLAN_RE = re.compile(
     r"\b(?:i|we)(?:'(?:ll|m|ve|re)|\s+(?:need|should|must|will|shall|am\s+going|are\s+going|have|ought|want|can\s+now))\s+"
-    r"(?:to\s+)?(?:be\s+careful|check|verify|examine|inspect|review|analyze|read|determine|state|mention|"
-    r"note|make\s+sure|ensure|avoid|craft|draft|format|structure|present|provide|write|answer|respond|focus|ignore|rely|explain)\b",
+    r"(?:(?:also|definitely|clearly)\s+)?(?:to\s+)?(?:be\s+careful|check|verify|examine|inspect|review|analyze|read|"
+    r"determine|state|mention|clarify|emphasize|highlight|offer|suggest|recommend|warn|note|make\s+sure|ensure|"
+    r"avoid|craft|draft|format|structure|present|provide|write|answer|respond|focus|ignore|rely|explain|keep|pretend)\b",
     re.IGNORECASE,
 )
 META_OPENING_DISCOURSE_RE = re.compile(
     r"^(?:(?:okay|ok|alright|hmm+|wait|actually|hold\s+on|now|well|first(?:ly)?|let(?:'s|\s+us|\s+me)|"
-    r"to\s+(?:answer|address|respond|summarize))\b|(?:step|stage)\s+\d+\s*:|step-by-step\s*:|output\s+structure\s*:|"
-    r"(?:thinking|thought)\s+process\s*:|chain\s+of\s+thought\s*:|reasoning\s*:|analysis\s*:|draft\s*(?:response|answer)?\s*:|scratchpad\s*:)[\s,:]*",
+    r"to\s+(?:answer|address|respond|summarize)|start\s+(?:immediately|directly)\s+with)\b|"
+    r"(?:step|stage)\s+\d+\s*:|step-by-step\s*:|"
+    r"(?:output|final|response)\s+structure\s*:|structure\s*:|best\s+approach\s+would\s+be\s*:|"
+    r"key\s+limitations\s*(?:&\s*ethics\s+note)?\s*:|key\s+points\s+from\s+the\s+(?:evidence|sources)\s*:|"
+    r"(?:thinking|thought)\s+process\s*:|chain\s+of\s+thought\s*:|reasoning\s*:|analysis\s*:|"
+    r"draft\s*(?:response|answer)?\s*:|scratchpad\s*:)[\s,:]*",
     re.IGNORECASE,
 )
 META_SYSTEM_FRAME_RE = re.compile(
-    r"\b(?:the\s+user(?:'s\s+(?:question|query|request|prompt)|(?:\s+is)?\s+(?:asking|asks|wants|claims|requested))|"
-    r"system\s+prompt|prompt\s+(?:rules?|instructions?)|the\s+instructions\s+(?:say|state|require)|"
-    r"my\s+(?:response|answer|task)\s+(?:should|must|will|needs)|output\s+structure|fits\s+within|citation\s+requirement)\b",
+    r"\b(?:the\s+user(?:'s\s+(?:question|query|request|prompt)|(?:\s+(?:specifically|just|explicitly))?\s+(?:is|said|asked|asking|asks|wants|claims|requested))|"
+    r"user\s+(?:might\s+(?:actually\s+)?(?:want|be\s+asking|need)|seems\s+\w+|did\s+not\s+specify)|"
+    r"system\s+prompt|prompt\s+(?:rules?|instructions?)|the\s+instructions?\s+(?:say|says|state|require)|"
+    r"(?:my|the)\s+(?:response|answer|task|overview)\s+(?:should|must|will|needs(?:\s+to)?)|output\s+structure|"
+    r"final\s+structure\s*:|opening\s+sentence\s+(?:about|stating)|fits\s+within|citation\s+requirement)\b",
+    re.IGNORECASE,
+)
+META_PLANNING_OUTLINE_RE = re.compile(
+    r"(?:^\*(?!\*)[^*\n]{2,90}\*:?"
+    r"|(?:^|[.!?]\s+)(?:maybe\s+(?:suggest|mention|try|use|keep)|(?:also\s+)?need\s+to\s+(?:avoid|mention|clarify|state|keep|be\s+transparent)|"
+    r"(?:also\s+)?should\s+(?:check|mention|clarify|avoid|state|note)(?:\s+that|\s+spelling|\s+possibility)?|might\s+add\s+(?:a\s+)?note|"
+    r"important(?:\s*:|\s+to)\s*(?:must\s+not|emphasize|note|clarify|mention|avoid)|"
+    r"better\s+(?:keep|keep\s+it|to\s+keep|avoid|be\s+transparent|not\s+to)|no\s+point\s+pretending|"
+    r"this\s+keeps\s+it\s+(?:helpful|grounded|concise|accurate|safe)|this\s+approach\s+avoids\s+fabricated|"
+    r"then\s+(?:offer|explain|add|warn|mention|suggest|state|summarize)|"
+    r"best\s+approach\s+would\s+be|section\s+for\s+what\s+(?:can|we)|"
+    r"let\s+me\s+(?:try\s+writing|draft|write)|let(?:'s|\s+us)\s+(?:write|draft|break|structure)|"
+    r"or\s+social\s+media\s+if\s+it(?:'s|\s+is)\s+public)\b"
+    r"|(?:→[^→\n]{3,}){2,}"
+    r"|\bdefinitely\s+(?:shouldn't|should\s+not)\s+say\b"
+    r"|\bpretending\s+to\s+find\b"
+    r"|\bstart\s+immediately\s+with\b"
+    r"|^i\s+(?:recall|notice\s+the\s+chunk)\b)",
     re.IGNORECASE,
 )
 META_CONTEXT_INVENTORY_RE = re.compile(
     r"\b(?:(?:looking|checking|scanning|reviewing|examining|analyzing)\s+(?:at|through|over)?\s*(?:the\s+)?"
-    r"(?:retrieved|provided|above)?\s*(?:evidence|context|passages?|chunks?|snippets?|documents?|sources?|results?)|"
+    r"(?:retrieved|provided|live\s+web|above)?\s*(?:evidence|context|passages?|chunks?|snippets?|documents?|sources?|results?)|"
+    r"we\s+are\s+given\s+(?:a|an|one|the|several|some)\s+(?:live\s+web|retrieved|verified|provided)?\s*(?:source|sources|chunk|chunks|passage|passages|context|evidence)|"
     r"(?:check|verify|inspect|review)\s+(?:each|every|all|the)\s+(?:retrieved|provided)?\s*(?:chunks?|passages?|snippets?|sources?|documents?)|"
     r"(?:check|verify)\s+whether\s+(?:the\s+)?(?:retrieved\s+)?(?:corpus|evidence|context|sources?)\s+(?:covers?|supports?|answers?)|"
     r"(?:none|neither|all|several|both)\s+of\s+the\s+(?:retrieved|provided)?\s*"
@@ -171,9 +197,19 @@ def plan_requested_length(
     )
 
 
+UNPAIRED_CLOSE_THINK_RE = re.compile(
+    r"</(?:think|thinking|reasoning|scratchpad|analysis)>",
+    re.IGNORECASE,
+)
+
+
 def strip_thinking(text: str) -> str:
-    """Remove Qwen3/LLM XML reasoning tag blocks (<think>, <reasoning>, etc.) if present."""
-    return THINK_BLOCK_RE.sub("", text).strip()
+    """Remove Qwen3/LLM XML reasoning tag blocks (<think>, <reasoning>, etc.), including unpaired closing tags."""
+    cleaned = THINK_BLOCK_RE.sub("", text or "")
+    close_m = UNPAIRED_CLOSE_THINK_RE.search(cleaned)
+    if close_m is not None:
+        cleaned = cleaned[close_m.end() :]
+    return cleaned.strip()
 
 
 def is_meta_text(segment: str) -> bool:
@@ -187,6 +223,8 @@ def is_meta_text(segment: str) -> bool:
     if META_OPENING_DISCOURSE_RE.match(low):
         return True
     if META_SYSTEM_FRAME_RE.search(low):
+        return True
+    if META_PLANNING_OUTLINE_RE.search(cleaned):
         return True
     if META_CONTEXT_INVENTORY_RE.search(low):
         return True
@@ -247,6 +285,12 @@ def split_reasoning_and_final_answer(text: str) -> tuple[str, str]:
         if inner:
             think_notes.append(inner)
     cleaned = strip_thinking(raw)
+    if cleaned != raw.strip():
+        pre_close = UNPAIRED_CLOSE_THINK_RE.search(THINK_BLOCK_RE.sub("", raw))
+        if pre_close is not None and pre_close.group(0):
+            prefix_think = THINK_BLOCK_RE.sub("", raw)[: pre_close.start()].strip()
+            if prefix_think:
+                think_notes.append(prefix_think)
     if not cleaned:
         return "", "\n\n".join(think_notes).strip()
 
@@ -299,6 +343,7 @@ def stream_clean_answer_tokens(token_iter: Iterator[str], raw_chunks_out: List[s
     tag_scan = ""
     buf = ""
     emitted_any = False
+    in_meta_list = False
     open_tags = ("think", "thinking", "reasoning", "scratchpad", "analysis")
 
     def _emit(text: str) -> Optional[str]:
@@ -387,10 +432,25 @@ def stream_clean_answer_tokens(token_iter: Iterator[str], raw_chunks_out: List[s
             if popped is not None:
                 unit, rest = popped
                 buf = rest
-                if not emitted_any and is_meta_text(unit):
-                    continue
+                unit_stripped = unit.strip()
+                if not emitted_any:
+                    if in_meta_list:
+                        if not unit_stripped:
+                            in_meta_list = False
+                            continue
+                        if re.match(r"^(?:[-*•]|\d+[.)])\s+", unit_stripped):
+                            if unit.endswith("\n\n"):
+                                in_meta_list = False
+                            continue
+                        in_meta_list = False
+                    if is_meta_text(unit):
+                        if unit_stripped.endswith((":", "because:")) and not unit.endswith("\n\n"):
+                            in_meta_list = True
+                        continue
                 if emitted_any and is_meta_text(unit) and re.search(
-                    r"\b(?:step-by-step|let me check|i'll craft|the instructions say|1\.\s*\[)",
+                    r"\b(?:step-by-step|let me check|i'll craft|the instructions say|1\.\s*\[|final structure:|"
+                    r"best approach would be:|this keeps it helpful|double-checking|should mention that|"
+                    r"the user said|must not make up)\b",
                     unit.lower(),
                 ):
                     continue
@@ -556,6 +616,10 @@ class OllamaClient:
                 ) from exc
         raise RuntimeError(f"Ollama request to {url} failed: {last_exc}")
 
+    def _supports_native_thinking(self) -> bool:
+        low = (self.chat_model or "").lower()
+        return any(tag in low for tag in ("qwen3", "deepseek-r1", "qwq", "gpt-oss"))
+
     def _build_chat_payload(
         self,
         system_prompt: str,
@@ -565,14 +629,21 @@ class OllamaClient:
         max_tokens: Optional[int] = None,
         num_ctx: Optional[int] = None,
     ) -> Dict[str, Any]:
+        use_stream_thinking = bool(stream and not json_mode and self._supports_native_thinking())
+        num_predict = max_tokens or self.max_tokens
+        ctx = num_ctx or self.num_ctx
+        if use_stream_thinking:
+            if max_tokens is None:
+                num_predict = max(num_predict, 1600)
+            ctx = max(ctx, 3072)
         payload: Dict[str, Any] = {
             "model": self.chat_model,
             "stream": stream,
             "keep_alive": self.keep_alive,
             "options": {
                 "temperature": self.temperature,
-                "num_predict": max_tokens or self.max_tokens,
-                "num_ctx": num_ctx or self.num_ctx,
+                "num_predict": num_predict,
+                "num_ctx": ctx,
                 "repeat_penalty": 1.18,
                 "repeat_last_n": 128,
                 "top_p": 0.9,
@@ -582,7 +653,9 @@ class OllamaClient:
                 {"role": "user", "content": user_prompt},
             ],
         }
-        if self.disable_thinking:
+        if use_stream_thinking:
+            payload["think"] = True
+        elif self.disable_thinking:
             payload["think"] = False
         if json_mode:
             payload["format"] = "json"
@@ -633,6 +706,7 @@ class OllamaClient:
             method="POST",
         )
         in_think = False
+        emitted_chars = 0
         try:
             with urllib.request.urlopen(req, timeout=self.timeout_sec) as resp:
                 for raw_line in resp:
@@ -649,11 +723,34 @@ class OllamaClient:
                             in_think = False
                             chunk = chunk.split("</think>", 1)[-1]
                         if not in_think and chunk:
+                            emitted_chars += len(chunk)
                             yield chunk
                     if obj.get("done"):
                         break
         except urllib.error.HTTPError as exc:
             body = exc.read().decode("utf-8", errors="replace")
+            if exc.code == 400 and "think" in payload and "thinking" in body.lower():
+                fallback_payload = dict(payload)
+                fallback_payload.pop("think", None)
+                req2 = urllib.request.Request(
+                    url,
+                    data=json.dumps(fallback_payload).encode("utf-8"),
+                    headers={"Content-Type": "application/json"},
+                    method="POST",
+                )
+                with urllib.request.urlopen(req2, timeout=self.timeout_sec) as resp2:
+                    for raw_line in resp2:
+                        line = raw_line.decode("utf-8", errors="replace").strip()
+                        if not line:
+                            continue
+                        obj = json.loads(line)
+                        chunk = obj.get("message", {}).get("content", "")
+                        if chunk:
+                            emitted_chars += len(chunk)
+                            yield chunk
+                        if obj.get("done"):
+                            break
+                return
             raise RuntimeError(f"Ollama stream HTTP {exc.code} at {url}: {body}") from exc
         except (TimeoutError, socket.timeout, http.client.IncompleteRead, http.client.HTTPException) as exc:
             raise RuntimeError(
@@ -663,6 +760,28 @@ class OllamaClient:
             if _is_timeout_error(exc):
                 raise RuntimeError(f"Ollama stream timed out after {self.timeout_sec}s at {url}.") from exc
             raise RuntimeError(f"Failed to stream from Ollama at {url}.") from exc
+
+        # Safety net: if native think=True exhausted num_predict before emitting content, retry once with think=False
+        if emitted_chars == 0 and payload.get("think") is True:
+            retry_payload = dict(payload)
+            retry_payload["think"] = False
+            req_retry = urllib.request.Request(
+                url,
+                data=json.dumps(retry_payload).encode("utf-8"),
+                headers={"Content-Type": "application/json"},
+                method="POST",
+            )
+            with urllib.request.urlopen(req_retry, timeout=self.timeout_sec) as resp_retry:
+                for raw_line in resp_retry:
+                    line = raw_line.decode("utf-8", errors="replace").strip()
+                    if not line:
+                        continue
+                    obj = json.loads(line)
+                    chunk = obj.get("message", {}).get("content", "")
+                    if chunk:
+                        yield chunk
+                    if obj.get("done"):
+                        break
 
     def embed(self, texts: List[str], batch_size: int = 16) -> List[List[float]]:
         if not texts:

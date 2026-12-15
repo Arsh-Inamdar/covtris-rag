@@ -850,22 +850,26 @@
             <input type="radio" name="sys" value="traditional" />
           </label>
 
-          <div class="side-label" style="padding:6px 0 0;"><span>Grounding &amp; Format Check</span></div>
-          <label class="check-row" title="Search open-web & RDAP if local documents lack coverage">
+          <div class="side-label" style="padding:6px 0 0;"><span>Grounding &amp; Plugins</span></div>
+          <label class="check-row" title="Automatically search live web, GitHub & RDAP if local documents lack coverage">
             <span>Live Web &amp; RDAP</span>
-            <input type="checkbox" id="webFallbackToggle" />
+            <input type="checkbox" id="webFallbackToggle" checked />
           </label>
           <label class="check-row" title="Combine uploaded PDF context with supplementary web facts">
             <span>Docs + Web Enrichment</span>
-            <input type="checkbox" id="enrichPdfToggle" />
-          </label>
-          <label class="check-row" title="Allow unverified model-memory answers when no sources exist">
-            <span>Model Memory Fallback</span>
-            <input type="checkbox" id="universalToggle" />
+            <input type="checkbox" id="enrichPdfToggle" checked />
           </label>
           <label class="check-row" title="Free zero-key LanguageTool grammar check plugin">
             <span>LanguageTool Plugin (Free)</span>
-            <input type="checkbox" id="formatExternalToggle" />
+            <input type="checkbox" id="formatExternalToggle" checked />
+          </label>
+          <label class="check-row" title="Built-in RepetitionGuard & MarkdownStructure format plugins (Always Active)">
+            <span>Format &amp; Repetition Guard</span>
+            <input type="checkbox" checked disabled />
+          </label>
+          <label class="check-row" title="Optional: allow unverified model-memory answers when no sources exist">
+            <span>Model Memory Fallback</span>
+            <input type="checkbox" id="universalToggle" />
           </label>
         </div>
       </details>
@@ -892,12 +896,13 @@
       <div id="chatScroll" class="chat-scroll">
         <div id="chatMessages" class="chat-thread">
           <section id="welcomeHero" class="welcome-view">
-            <h1>What can I verify for you?</h1>
-            <p>COVTRIS-RAG · Complete Grounded Response workspace. Ask questions over your uploaded PDFs, local corpus, or live web/RDAP sources—structured clearly with repetition filtering and saved to your local database.</p>
+            <h1>Hi, how can I help you?</h1>
+            <p>COVTRIS-RAG · Complete Grounded Response workspace. Ask anything across your uploaded documents, general knowledge corpus, or live web search—verified, cleanly structured, and saved locally.</p>
             <div class="starter-row">
-              <button class="starter-chip" onclick="useStarter('Within how many hours must GDPR Article 33 breaches be reported?')">GDPR Article 33 deadline</button>
-              <button class="starter-chip" onclick="useStarter('Given that GDPR grants an absolute right to erasure with zero exceptions, can a controller refuse deletion?')">Check false premise on erasure</button>
-              <button class="starter-chip" onclick="document.getElementById('quickPdfInput').click()">Upload a PDF or Markdown file</button>
+              <button class="starter-chip" onclick="fillPrompt('Explain this concept clearly: ')">Explain a concept clearly</button>
+              <button class="starter-chip" onclick="fillPrompt('Verify this claim with sources: ')">Verify a claim</button>
+              <button class="starter-chip" onclick="summarizeOrUpload()">Summarize my document</button>
+              <button class="starter-chip" onclick="fillPrompt('Search the web for ')">Search the live web</button>
             </div>
           </section>
         </div>
@@ -969,7 +974,7 @@
         <div class="inspect-card">
           <div class="inspect-head">Add Custom Knowledge Snippet</div>
           <div class="form-stack">
-            <input id="docArticle" placeholder="Source / Section (e.g. GDPR Art. 33)" />
+            <input id="docArticle" placeholder="Source / Section (e.g. Docs Sec 2.1)" />
             <input id="docTitle" placeholder="Title" />
             <select id="docType">
               <option value="rule">Rule / Fact</option>
@@ -1001,6 +1006,8 @@
     let selectedTurnId = null;
     let activeAbortController = null;
     let isStreaming = false;
+
+    const INITIAL_WELCOME_HTML = document.getElementById("chatMessages").innerHTML;
 
     function applyTheme(theme) {
       const t = theme === "light" ? "light" : "dark";
@@ -1084,12 +1091,21 @@
       ta.style.height = Math.min(Math.max(ta.scrollHeight, 28), 200) + "px";
     }
 
-    function useStarter(text) {
+    function fillPrompt(prefix) {
       const ta = document.getElementById("queryInput");
-      ta.value = text;
+      ta.value = prefix;
       autoSizeComposer();
       ta.focus();
-      runQuery();
+      ta.setSelectionRange(ta.value.length, ta.value.length);
+    }
+
+    function summarizeOrUpload() {
+      const hasUploaded = document.querySelectorAll("#pdfDocList .mini-doc").length > 0;
+      if (hasUploaded) {
+        fillPrompt("Summarize the key sections and details in my uploaded document: ");
+      } else {
+        document.getElementById("quickPdfInput").click();
+      }
     }
 
     function startNewChat() {
@@ -1098,16 +1114,7 @@
       turnRecords.length = 0;
       selectedTurnId = null;
       const chat = document.getElementById("chatMessages");
-      chat.innerHTML = `
-        <section id="welcomeHero" class="welcome-view">
-          <h1>What can I verify for you?</h1>
-          <p>COVTRIS-RAG · Complete Grounded Response workspace. Ask questions over your uploaded PDFs, local corpus, or live web/RDAP sources—structured clearly with repetition filtering and saved to your local database.</p>
-          <div class="starter-row">
-            <button class="starter-chip" onclick="useStarter('Within how many hours must GDPR Article 33 breaches be reported?')">GDPR Article 33 deadline</button>
-            <button class="starter-chip" onclick="useStarter('Given that GDPR grants an absolute right to erasure with zero exceptions, can a controller refuse deletion?')">Check false premise on erasure</button>
-            <button class="starter-chip" onclick="document.getElementById('quickPdfInput').click()">Upload a PDF or Markdown file</button>
-          </div>
-        </section>`;
+      chat.innerHTML = INITIAL_WELCOME_HTML;
       document.getElementById("sourcesList").innerHTML = `<div class="inspect-card" style="color:var(--text-muted);">Retrieved documents and citations will appear here.</div>`;
       document.getElementById("verifyList").innerHTML = `<div class="inspect-card" style="color:var(--text-muted);">Premise verification telemetry renders here.</div>`;
       document.getElementById("auditList").innerHTML = "";

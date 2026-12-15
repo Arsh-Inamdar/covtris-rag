@@ -114,6 +114,8 @@ class TestPRISMRAG(unittest.TestCase):
         raw = "<think>internal chain of thought</think>\n```json\n{\"core_question\": \"test\"}\n```"
         self.assertEqual(strip_thinking(raw), '```json\n{"core_question": "test"}\n```')
         self.assertEqual(extract_json_object(raw), {"core_question": "test"})
+        unpaired = "We are given one live web source.\n</think>\n\nVerified answer here."
+        self.assertEqual(strip_thinking(unpaired), "Verified answer here.")
 
     def test_dual_polarity_retrieves_exceptions(self) -> None:
         evidence = self.retriever.retrieve_dual_polarity(
@@ -944,6 +946,9 @@ class TestPRISMRAG(unittest.TestCase):
                 vector_db_backend="sqlite",
                 min_retrieval_score=0.01,
             )
+            cache_backup_file = PROJECT_ROOT / "data" / ".embed_cache_multidomain.json"
+            had_cache = cache_backup_file.exists()
+            old_cache_bytes = cache_backup_file.read_bytes() if had_cache else None
             with (
                 mock.patch.object(cli_run, "OllamaClient", side_effect=cli_mock_factory),
                 mock.patch.object(cli_run.LegalRAGConfig, "from_env", return_value=temp_cfg),
@@ -997,6 +1002,10 @@ class TestPRISMRAG(unittest.TestCase):
                 self.assertIn("Decision: ANSWER", sourced_out)
                 self.assertIn("SOURCED:", sourced_out)
                 self.assertIn("gdpr_art33_1", sourced_out)
+            if had_cache and old_cache_bytes is not None:
+                cache_backup_file.write_bytes(old_cache_bytes)
+            elif cache_backup_file.exists():
+                cache_backup_file.unlink()
 
     def test_irrelevant_web_rejection_and_authoritative_rdap_domain_registration(self) -> None:
         self.assertTrue(is_domain_registration_query("When was example.com registered?"))
@@ -1798,6 +1807,176 @@ class TestPRISMRAG(unittest.TestCase):
                 server.shutdown()
                 server.server_close()
                 state.close()
+
+    def test_duckduckgo_html_search_and_person_keyword_extraction(self) -> None:
+        cleaned_kw = fallback_keywords("can you search on the web for anyone named as Arsh Inamdar located in Pune")
+        self.assertEqual(cleaned_kw, "Arsh Inamdar Pune")
+
+        def person_fetcher(url: str, timeout: int) -> str:
+            if "html.duckduckgo.com/html/" in url:
+                return (
+                    '<div class="result"><a class="result__a" '
+                    'href="//duckduckgo.com/l/?uddg=https%3A%2F%2Fin.linkedin.com%2Fin%2Farsh-inamdar-pune">'
+                    'Arsh Inamdar - Software Engineer - Pune</a>'
+                    '<a class="result__snippet">Arsh Inamdar is based in Pune, Maharashtra, working on AI and RAG systems.</a></div>'
+                )
+            if "api.github.com/search/users" in url and "Pune" in url:
+                return json.dumps({"items": []})
+            if "api.github.com/search/users" in url and "Arsh" in url:
+                return json.dumps({"items": [{"login": "arshinamdar", "html_url": "https://github.com/arshinamdar"}]})
+            if "api.github.com/users/arshinamdar" in url:
+                return json.dumps({"name": "Arsh Inamdar", "location": "Pune, India", "bio": "RAG developer in Pune"})
+            return json.dumps({})
+
+        web_fb = FreeWebFallback(fetcher=person_fetcher)
+        query = "can you search on the web for anyone named as Arsh Inamdar located in Pune"
+        search_q = fallback_keywords(query, max_terms=10)
+        ev, urls, rep = web_fb.search_with_report(search_q, relevance_query=query)
+        self.assertGreaterEqual(len(ev), 1)
+        self.assertTrue(any(e.chunk.chunk_id.startswith("web_ddghtml_") or e.chunk.chunk_id.startswith("web_gh_") for e in ev))
+        self.assertTrue(any("linkedin.com" in u or "github.com" in u for u in urls.values()))
+
+        def person_chat(sys_p: str, usr_p: str, json_mode: bool) -> str:
+            if "open-web evidence verifier" in sys_p.lower():
+                return json.dumps({"corpus_covers_question": True, "checks": []})
+            if "grounded verification assistant analyzing live web" in sys_p.lower():
+                return (
+                    "Public profiles identify Arsh Inamdar based in Pune, Maharashtra [web_ddghtml_1].\n\n"
+                    "### Public Listings\n"
+                    "- **LinkedIn:** Listed as a software engineer in Pune [web_ddghtml_1].\n"
+                    "- **GitHub:** Developer account `arshinamdar` located in Pune, India [web_gh_1]."
+                )
+            if json_mode:
+                return json.dumps({
+                    "core_question": query,
+                    "search_keywords": "Arsh Inamdar Pune",
+                    "presuppositions": [],
+                    "support_queries": ["Arsh Inamdar Pune"],
+                    "falsify_queries": ["Arsh Inamdar Pune exception"],
+                })
+            return build_deterministic_mock_backend().chat(sys_p, usr_p, json_mode)
+
+        backend = build_deterministic_mock_backend()
+        backend.chat_handler = person_chat
+        prism = COVTRISRAG(
+            retriever=self.retriever,
+            llm=backend,
+            config=LegalRAGConfig(min_retrieval_score=0.01, enable_web_fallback=True),
+            web_fallback=web_fb,
+        )
+        res = prism.run(query, use_web_fallback=True, assistant_fallback=False)
+        self.assertEqual(res.decision, "ANSWER")
+        self.assertEqual(res.source_tier, "web_fallback")
+        self.assertTrue(res.used_web_fallback)
+        self.assertIn("Arsh Inamdar", res.answer)
+        self.assertIn("Pune", res.answer)
+
+    def test_untagged_planning_outline_and_mental_notes_stripped_streaming_and_final(self) -> None:
+        leaked_output = (
+            "I should clarify my capabilities upfront: summarize the verified results concisely. "
+            "Maybe suggest checking public directories as well?\n\n"
+            "Important to emphasize why scope stays strictly grounded:\n"
+            "- No unverified speculation\n"
+            "- Potential for name collisions\n\n"
+            "*checks mental notes* Yes, definitely shouldn't say unverified things.\n\n"
+            "Final structure:\n"
+            "Opening sentence about findings -> Why -> Ethical alternatives -> Privacy warning\n\n"
+            "This keeps it helpful without overpromising.\n\n"
+            "Public web results list Arsh Inamdar as a software developer in Pune [web_ddghtml_1].\n\n"
+            "### Details\n"
+            "- **Location:** Pune, India [web_ddghtml_1]."
+        )
+        final_ans, notes = split_reasoning_and_final_answer(leaked_output)
+        self.assertTrue(final_ans.startswith("Public web results list Arsh Inamdar"))
+        self.assertIn("Pune, India", final_ans)
+        for forbidden in ("checks mental notes", "Final structure", "Opening sentence", "I should clarify", "No unverified speculation", "This keeps it helpful"):
+            self.assertNotIn(forbidden, final_ans)
+        self.assertIn("Final structure", notes)
+
+        raw_chunks: List[str] = []
+        toks = [leaked_output[i : i + 17] for i in range(0, len(leaked_output), 17)]
+        streamed = "".join(stream_clean_answer_tokens(iter(toks), raw_chunks)).strip()
+        self.assertTrue(streamed.startswith("Public web results list Arsh Inamdar"))
+        for forbidden in ("checks mental notes", "Final structure", "Opening sentence", "I should clarify", "No unverified speculation", "This keeps it helpful"):
+            self.assertNotIn(forbidden, streamed)
+
+        # Also test mid-paragraph planning leak ("I recall... Should mention that possibility.") + "*Double-checking*:"
+        leaked_v2 = (
+            "I recall LinkedIn has public profiles but private ones aren't visible. "
+            "Should mention that possibility.\n\n"
+            "Best approach would be:\n1) State limit\n2) Give alternatives\n\n"
+            "*Double-checking*: No live internet access here.\n\n"
+            "Verified public GitHub developer profile @Arsh-Inamdar lists Pune as location [web_github_1]."
+        )
+        ans2, _ = split_reasoning_and_final_answer(leaked_v2)
+        self.assertTrue(ans2.startswith("Verified public GitHub"))
+        for bad2 in ("I recall", "Should mention", "Best approach", "Double-checking"):
+            self.assertNotIn(bad2, ans2)
+
+    def test_bing_rss_and_platform_stripping_web_search(self) -> None:
+        self.assertEqual(
+            fallback_keywords("can you search on web for linkedin accounts named as arsh inamdar", max_terms=10),
+            "linkedin arsh inamdar",
+        )
+        gh_urls_seen: List[str] = []
+
+        def mock_bing_and_gh(url: str, timeout: int) -> str:
+            if "bing.com/search" in url and "format=rss" in url:
+                return (
+                    "<rss><channel><item>"
+                    "<title>Python 3.13 Release Schedule (PEP 719)</title>"
+                    "<link>https://peps.python.org/pep-0719/</link>"
+                    "<description>Official PEP 719 schedule listing Python 3.13 release milestones on docs.python.org.</description>"
+                    "</item></channel></rss>"
+                )
+            if "api.github.com/search/users" in url:
+                gh_urls_seen.append(url)
+                return json.dumps({"items": [{"login": "Arsh-Inamdar", "html_url": "https://github.com/Arsh-Inamdar"}]})
+            if "api.github.com/users/Arsh-Inamdar" in url:
+                return json.dumps({"name": "Arsh Inamdar", "location": "Pune", "blog": "https://arshinamdar.com", "bio": "Frontend & GenAI Developer"})
+            return json.dumps({})
+
+        web_fb = FreeWebFallback(fetcher=mock_bing_and_gh)
+        ev_bing, urls_bing, _ = web_fb.search_with_report("Python 3.13 release schedule PEP 719")
+        self.assertTrue(any(e.chunk.chunk_id.startswith("web_bing_") for e in ev_bing))
+        self.assertIn("https://peps.python.org/pep-0719/", urls_bing.values())
+
+        ev_gh, _, _ = web_fb.search_with_report("linkedin arsh inamdar", relevance_query="linkedin accounts arsh inamdar")
+        self.assertTrue(any("https://arshinamdar.com" in e.chunk.text for e in ev_gh))
+        self.assertTrue(any("linkedin" not in u.lower() for u in gh_urls_seen))
+
+    def test_expanded_multidomain_corpus_and_chatgpt_style_ui(self) -> None:
+        import os
+
+        chunks = load_legal_corpus(PROJECT_ROOT / "data" / "multidomain_corpus.json")
+        self.assertGreaterEqual(len(chunks), 50)
+        ids = {c.chunk_id for c in chunks}
+        for required in ("gdpr_art33_1", "web_www_definition", "cs_vector_db_hnsw", "ai_selective_aurc"):
+            self.assertIn(required, ids)
+
+        retriever = HybridDualPolarityRetriever(chunks=chunks, embedder=self.backend)
+        hits = retriever.retrieve_single("WHAT IS THE DEFINATION OF WWW", top_k=3)
+        self.assertTrue(any(h.chunk.chunk_id == "web_www_definition" for h in hits))
+
+        html = (PROJECT_ROOT / "web" / "index.html").read_text(encoding="utf-8")
+        self.assertIn('id="webFallbackToggle" checked', html)
+        self.assertIn('id="enrichPdfToggle" checked', html)
+        self.assertIn('id="formatExternalToggle" checked', html)
+        self.assertIn("Hi, how can I help you?", html)
+        self.assertIn("fillPrompt('Explain this concept clearly: ')", html)
+        self.assertNotIn("useStarter(", html)
+        self.assertNotIn("GDPR Article 33 deadline", html)
+        self.assertNotIn("Check false premise on erasure", html)
+        self.assertFalse(list((PROJECT_ROOT / "paper").glob("PRISM_RAG_*")))
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            env_file = Path(tmpdir) / ".env"
+            env_file.write_text("ENABLE_LANGUAGETOOL_PLUGIN=true\n", encoding="utf-8")
+            with mock.patch.dict(os.environ, {}, clear=False):
+                os.environ.pop("ENABLE_LANGUAGETOOL_PLUGIN", None)
+                os.environ.pop("ENABLE_LANGUATOOL_PLUGIN", None)
+                loaded = LegalRAGConfig.from_env(env_file)
+                self.assertTrue(loaded.enable_languagetool_plugin)
 
 
 if __name__ == "__main__":

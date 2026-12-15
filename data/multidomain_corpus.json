@@ -131,5 +131,229 @@
     "title": "Mechanical sound propagation requires a medium",
     "clause_type": "exception",
     "text": "Unlike electromagnetic waves (light, radio), acoustic sound waves are longitudinal mechanical pressure vibrations that require a material medium (solid, liquid, or gas) to propagate. Sound CANNOT travel through a hard vacuum such as outer space."
+  },
+  {
+    "chunk_id": "web_www_definition",
+    "article": "W3C Web Architecture & Internet History",
+    "title": "Definition and origin of the World Wide Web (WWW)",
+    "clause_type": "rule",
+    "text": "The World Wide Web (WWW) is a global information system of interlinked hypertext documents, media, and web applications accessed over the Internet using Uniform Resource Locators (URLs), Hypertext Transfer Protocol (HTTP/HTTPS), and HTML. Proposed by Tim Berners-Lee at CERN in 1989 and released publicly in 1991, the WWW is an application layer service running on top of the physical and routing infrastructure of the Internet—the WWW and the Internet are NOT the same thing."
+  },
+  {
+    "chunk_id": "web_http_https_tls",
+    "article": "RFC 9110 / RFC 8446 Web Transport",
+    "title": "HTTP semantics, HTTPS encryption, and status codes",
+    "clause_type": "rule",
+    "text": "Hypertext Transfer Protocol (HTTP) is a stateless application-layer request-response protocol where methods define semantics: GET and HEAD are safe and idempotent reads, PUT and DELETE are idempotent mutations, and POST submits non-idempotent state changes. HTTPS wraps HTTP over Transport Layer Security (TLS 1.3), providing server authentication via X.509 certificates, confidentiality, and integrity; standard status codes group into 2xx Success, 3xx Redirection, 4xx Client Error, and 5xx Server Error."
+  },
+  {
+    "chunk_id": "net_dns_resolution",
+    "article": "RFC 1034 / RFC 1035 Domain Name System",
+    "title": "DNS hierarchical name resolution and record types",
+    "clause_type": "rule",
+    "text": "The Domain Name System (DNS) translates human-readable domain names into IP addresses through a distributed hierarchy of recursive resolvers, root servers, top-level domain (TLD) servers, and authoritative nameservers, caching responses according to each record's Time to Live (TTL). Common record types include A (IPv4 address), AAAA (IPv6 address), CNAME (canonical alias), MX (mail exchange), TXT (verification and SPF/DKIM metadata), and NS (nameserver delegation)."
+  },
+  {
+    "chunk_id": "net_tcp_vs_udp",
+    "article": "RFC 9293 / RFC 768 Transport Layer",
+    "title": "TCP reliable streams vs UDP low-latency datagrams",
+    "clause_type": "rule",
+    "text": "Transmission Control Protocol (TCP) is connection-oriented, establishing sessions via a three-way SYN/SYN-ACK/ACK handshake and guaranteeing ordered, lossless delivery through acknowledgments, retransmissions, and congestion control. User Datagram Protocol (UDP) is connectionless without handshake or retransmission overhead, making UDP suited to latency-sensitive traffic such as real-time audio/video, DNS queries, and QUIC."
+  },
+  {
+    "chunk_id": "web_rest_graphql_sse",
+    "article": "Web API Architecture Reference 3.1",
+    "title": "REST, GraphQL, WebSockets, and Server-Sent Events (SSE)",
+    "clause_type": "rule",
+    "text": "REST exposes resource-oriented URLs over standard HTTP verbs, whereas GraphQL lets clients request exact nested fields through a single schema endpoint to avoid over-fetching. For real-time server push over HTTP, Server-Sent Events (SSE) provide lightweight unidirectional text streaming to browsers, while WebSockets establish persistent full-duplex bidirectional channels."
+  },
+  {
+    "chunk_id": "web_rdap_whois",
+    "article": "RFC 7480-7484 / ICANN RDAP Standard",
+    "title": "RDAP domain registration lookups replacing legacy WHOIS",
+    "clause_type": "rule",
+    "text": "Registration Data Access Protocol (RDAP) is the IETF-standardized successor to legacy plain-text WHOIS for querying Internet resource registrations (domain names, IP blocks, autonomous system numbers). Unlike unstructured WHOIS port-43 text, RDAP uses HTTP/HTTPS and returns machine-readable JSON with structured registrar entities, nameservers, status flags, and registration or expiration events."
+  },
+  {
+    "chunk_id": "cs_vector_db_hnsw",
+    "article": "Information Retrieval & Vector Indexing 4.1",
+    "title": "Vector databases, cosine similarity, and HNSW indexing",
+    "clause_type": "rule",
+    "text": "Vector databases such as Qdrant store dense high-dimensional embeddings and retrieve semantically similar items using distance metrics like cosine similarity or dot product. Hierarchical Navigable Small World (HNSW) graphs enable sub-linear Approximate Nearest Neighbor (ANN) search across large collections by traversing layered proximity graphs instead of scanning every vector linearly."
+  },
+  {
+    "chunk_id": "cs_hybrid_rrf_rag",
+    "article": "Hybrid Retrieval Fundamentals 2.4",
+    "title": "Reciprocal Rank Fusion (RRF) combining BM25 and dense search",
+    "clause_type": "rule",
+    "text": "Hybrid retrieval combines sparse lexical matching (such as BM25, which preserves exact identifiers, statutory numbers, and rare names) with dense semantic vector search (which captures paraphrases and synonyms). Reciprocal Rank Fusion merges ranked lists via score = sum(1 / (k + rank)) with smoothing constant k (commonly 60), boosting chunks supported by both lexical and semantic signals without requiring score calibration across engines."
+  },
+  {
+    "chunk_id": "cs_sqlite_vs_postgresql",
+    "article": "Database Systems Engineering 5.1",
+    "title": "SQLite embedded storage vs PostgreSQL client-server RDBMS",
+    "clause_type": "rule",
+    "text": "SQLite is a serverless, zero-configuration in-process relational database stored in a single file with full ACID transactions and Write-Ahead Logging (WAL) for concurrent reads alongside single-writer serialization. PostgreSQL is a client-server RDBMS built for high-concurrency multi-writer workloads, network isolation, rich indexing (GIN/GiST/JSONB), and horizontal extension via MVCC."
+  },
+  {
+    "chunk_id": "dev_git_workflow",
+    "article": "Distributed Version Control Guide 1.2",
+    "title": "Git commits, branches, merge vs rebase, and remotes",
+    "clause_type": "rule",
+    "text": "Git tracks project snapshots as a content-addressed Directed Acyclic Graph (DAG) of commits where branches are lightweight movable pointers. Merging preserves explicit branch history via a merge commit, whereas rebasing replays local commits onto a target base to create linear history; published shared branches should generally be merged rather than force-rebased."
+  },
+  {
+    "chunk_id": "dev_docker_vs_vm",
+    "article": "Cloud Infrastructure & Virtualization 2.3",
+    "title": "Containers vs virtual machines isolation boundary",
+    "clause_type": "exception",
+    "text": "Virtual machines run a complete guest operating system and kernel atop a hypervisor, providing strong hardware-level isolation with higher memory and startup overhead. Containers package user-space dependencies and isolate processes using host Linux kernel namespaces and control groups (cgroups), yielding near-instant startup while sharing the host kernel unless microVM runtimes are used."
+  },
+  {
+    "chunk_id": "dev_python_venv_security",
+    "article": "Python Packaging & Backend Engineering 1.1",
+    "title": "Python virtual environments and parameterized SQL queries",
+    "clause_type": "rule",
+    "text": "A Python virtual environment (venv) isolates project packages and CLI entrypoints from the global system interpreter to prevent dependency conflicts and ensure reproducible builds. When querying relational databases, parameterized placeholders (? or $1) separate SQL structure from user input—string concatenation or f-strings with user text create SQL injection vulnerabilities."
+  },
+  {
+    "chunk_id": "cs_bigo_complexity",
+    "article": "Algorithms & Data Structures Reference 1.3",
+    "title": "Asymptotic time complexity of common search and sort operations",
+    "clause_type": "rule",
+    "text": "On average, hash-table lookup runs in O(1) constant time, binary search over a sorted array runs in O(log n), linear scan runs in O(n), and comparison-based sorting algorithms such as Mergesort and Timsort run in worst-case O(n log n) time."
+  },
+  {
+    "chunk_id": "ai_rag_vs_finetuning",
+    "article": "Applied LLM Systems Architecture 2.1",
+    "title": "Retrieval-Augmented Generation (RAG) vs fine-tuning",
+    "clause_type": "rule",
+    "text": "Fine-tuning updates model weights to adapt style, schema adherence, or task format, but cannot easily keep pace with rapidly changing private documents or cite dynamic sources reliably. Retrieval-Augmented Generation (RAG) injects verified external passages at inference time, enabling live updates, traceable inline citations, and abstention when evidence is missing."
+  },
+  {
+    "chunk_id": "ai_transformer_context",
+    "article": "Neural Sequence Modeling 3.2",
+    "title": "Transformer self-attention and context window limits",
+    "clause_type": "rule",
+    "text": "Decoder-only Transformer language models generate tokens autoregressively using causal self-attention and store intermediate key-value (KV) states within a bounded context window (num_ctx). Exceeding the configured context length truncates earlier prompt or evidence tokens and increases VRAM usage linearly or quadratically depending on attention architecture."
+  },
+  {
+    "chunk_id": "ai_hallucination_taxonomy",
+    "article": "LLM Factuality & Grounding Survey 1.1",
+    "title": "Intrinsic vs extrinsic hallucinations in RAG outputs",
+    "clause_type": "rule",
+    "text": "In grounded generation, intrinsic hallucinations contradict or distort facts actually present in retrieved source passages, whereas extrinsic hallucinations introduce unverified claims neither supported nor contradicted by the provided context. Verifying presuppositions before generation and citing chunk-level evidence reduces both failure modes."
+  },
+  {
+    "chunk_id": "ai_selective_aurc",
+    "article": "Selective Prediction & Uncertainty Calibration",
+    "title": "Risk-coverage tradeoff and AURC evaluation",
+    "clause_type": "rule",
+    "text": "Selective prediction lets a system abstain when uncertainty or missing coverage exceeds a threshold tau, trading answer coverage for lower error risk among answered queries. Area Under the Risk-Coverage Curve (AURC) summarizes selective risk across all operating thresholds: lower AURC indicates better confidence ordering and safer abstention."
+  },
+  {
+    "chunk_id": "sec_aes_gcm_vs_ecb",
+    "article": "NIST SP 800-38D Symmetric Cryptography",
+    "title": "AES-GCM authenticated encryption vs insecure ECB mode",
+    "clause_type": "exception",
+    "text": "AES-GCM provides Authenticated Encryption with Associated Data (AEAD), guaranteeing both confidentiality and tamper detection when nonces are strictly unique per key. Electronic Codebook (ECB) mode is cryptographically insecure for multi-block data because identical plaintext blocks encrypt to identical ciphertext blocks, leaking structural patterns."
+  },
+  {
+    "chunk_id": "sec_oauth_pkce",
+    "article": "RFC 7636 / OAuth 2.1 Authorization Security",
+    "title": "OAuth 2.0 Authorization Code flow with PKCE",
+    "clause_type": "rule",
+    "text": "Proof Key for Code Exchange (PKCE) mitigates authorization-code interception attacks in public and confidential OAuth 2.0 clients by binding each token request to a high-entropy cryptographic code_verifier whose SHA-256 code_challenge was registered upfront."
+  },
+  {
+    "chunk_id": "sec_zero_trust_least_priv",
+    "article": "NIST SP 800-207 Zero Trust Architecture",
+    "title": "Zero-trust verification and least-privilege access control",
+    "clause_type": "rule",
+    "text": "Zero Trust Architecture eliminates implicit trust based solely on network perimeter location, requiring continuous authentication, per-session authorization, encryption in transit, and minimal permissions under the principle of least privilege."
+  },
+  {
+    "chunk_id": "sec_xss_csrf_defenses",
+    "article": "OWASP Web Application Security Top 10",
+    "title": "Cross-Site Scripting (XSS) vs Cross-Site Request Forgery (CSRF)",
+    "clause_type": "rule",
+    "text": "Cross-Site Scripting (XSS) executes attacker-supplied JavaScript in a victim's browser and is mitigated through context-aware output escaping, avoiding unsafe DOM sinks, and Content Security Policy (CSP). Cross-Site Request Forgery (CSRF) tricks an authenticated browser into issuing unwanted state-changing requests and is mitigated via SameSite cookies and anti-CSRF tokens."
+  },
+  {
+    "chunk_id": "bio_crispr_cas9",
+    "article": "Molecular Genetics Reference 6.1",
+    "title": "CRISPR-Cas9 RNA-guided DNA cleavage mechanism",
+    "clause_type": "rule",
+    "text": "CRISPR-Cas9 uses a programmable single-guide RNA (sgRNA) to direct the Cas9 endonuclease to a complementary genomic DNA target adjacent to a Protospacer Adjacent Motif (PAM, typically 5'-NGG-3' for SpCas9), introducing a double-strand break repaired by NHEJ or homology-directed repair; sgRNA design must still screen for off-target cleavage."
+  },
+  {
+    "chunk_id": "bio_cellular_respiration",
+    "article": "Cellular Bioenergetics 2.1",
+    "title": "Aerobic cellular respiration vs photosynthesis energy flow",
+    "clause_type": "rule",
+    "text": "Photosynthesis in chloroplasts captures solar photons to convert carbon dioxide and water into glucose and oxygen, whereas aerobic cellular respiration in mitochondria oxidizes glucose via glycolysis, the citric acid cycle, and oxidative phosphorylation to synthesize ATP, releasing carbon dioxide and water."
+  },
+  {
+    "chunk_id": "bio_vaccines_adaptive_immunity",
+    "article": "Immunology & Public Health Primer 3.2",
+    "title": "Adaptive immune memory from mRNA and protein vaccines",
+    "clause_type": "rule",
+    "text": "Vaccines train adaptive immunity by presenting harmless viral antigens—or mRNA instructions encoding them without altering host genomic DNA—to trigger neutralizing antibodies and long-lived memory B and T cells, substantially lowering severe disease risk even when mucosal infection is not 100% blocked."
+  },
+  {
+    "chunk_id": "sci_em_spectrum_light",
+    "article": "Electromagnetism & Optics 1.2",
+    "title": "Speed of light and the electromagnetic spectrum",
+    "clause_type": "rule",
+    "text": "Electromagnetic radiation spans radio waves, microwaves, infrared, visible light (~380-750 nm), ultraviolet, X-rays, and gamma rays, all propagating through a vacuum at c = 299,792,458 m/s without requiring a material medium; shorter wavelengths carry higher photon energy E = hc / lambda."
+  },
+  {
+    "chunk_id": "sci_thermodynamics_laws",
+    "article": "Classical Thermodynamics Reference 1.1",
+    "title": "First and Second Laws of Thermodynamics",
+    "clause_type": "rule",
+    "text": "The First Law of Thermodynamics expresses conservation of energy (dU = dQ - dW): energy cannot be created or destroyed, only transformed. The Second Law establishes that total entropy of an isolated system never decreases in spontaneous processes, forbidding 100%-efficient cyclic heat engines."
+  },
+  {
+    "chunk_id": "sci_earth_seasons_tilt",
+    "article": "Planetary Astronomy Basics 1.1",
+    "title": "Earth's axial tilt causes seasons, not orbital distance",
+    "clause_type": "exception",
+    "text": "Earth's seasonal cycle is caused by the ~23.4-degree axial tilt of its rotational axis relative to its orbital plane—changing solar elevation angle and day length between hemispheres—NOT by Earth's varying distance from the Sun; Earth actually reaches perihelion (closest approach) in early January during Northern Hemisphere winter."
+  },
+  {
+    "chunk_id": "fin_compound_interest",
+    "article": "Quantitative Personal Finance 1.1",
+    "title": "Compound interest formula vs simple interest",
+    "clause_type": "rule",
+    "text": "Simple interest accrues only on initial principal P (I = P * r * t), whereas compound interest reinvests accrued interest each period so balance grows exponentially as A = P * (1 + r / n)^(n * t), where r is annual nominal rate, n is compounding periods per year, and t is years."
+  },
+  {
+    "chunk_id": "fin_inflation_real_yield",
+    "article": "Macroeconomics & Purchasing Power 2.1",
+    "title": "Nominal vs real return adjusted for inflation",
+    "clause_type": "rule",
+    "text": "Inflation reduces the purchasing power of currency over time, so real return approximates nominal return minus inflation—precisely (1 + r_nominal) / (1 + pi) - 1 under the Fisher equation. Positive nominal savings yields can still represent negative real returns when inflation exceeds the nominal rate."
+  },
+  {
+    "chunk_id": "law_oss_licenses",
+    "article": "Open Source Initiative Licensing Guide",
+    "title": "Permissive (MIT, Apache-2.0) vs copyleft (GPL-3.0) licenses",
+    "clause_type": "rule",
+    "text": "Permissive open-source licenses such as MIT and Apache-2.0 allow proprietary redistribution and modification provided copyright notices (and Apache-2.0 patent/NOTICE terms) are preserved. Strong copyleft licenses such as GPL-3.0 require distributed derivative works to be licensed under compatible GPL-3.0 terms with corresponding source code made available."
+  },
+  {
+    "chunk_id": "law_gdpr_art6_bases",
+    "article": "GDPR Article 6(1)",
+    "title": "Six lawful bases for personal data processing (not consent alone)",
+    "clause_type": "exception",
+    "text": "Consent is NOT the only lawful basis for processing personal data under GDPR Article 6(1): processing is also lawful when necessary for contract performance, legal obligation compliance, protecting vital interests, performing a task in the public interest, or legitimate interests (subject to balancing test)."
+  },
+  {
+    "chunk_id": "ai_context_prompts_hallucination",
+    "article": "Prompt Engineering & Groundedness 1.4",
+    "title": "Temperature, top-p, and repetition penalty controls in LLMs",
+    "clause_type": "rule",
+    "text": "Low sampling temperature (0.0 to 0.2) concentrates token probabilities on the most likely grounded continuations for factual QA, whereas higher temperature increases creative variation at greater hallucination risk. Applying a modest repeat_penalty (around 1.1 to 1.2) discourages degenerative phrase loops during autoregressive decoding."
   }
 ]

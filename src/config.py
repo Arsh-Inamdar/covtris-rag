@@ -131,7 +131,10 @@ class LegalRAGConfig:
             pdf_db_path=_env_str("PDF_DB_PATH", cls.pdf_db_path),
             chat_db_path=_env_str("CHAT_DB_PATH", cls.chat_db_path),
             database_url=_env_str("DATABASE_URL", cls.database_url),
-            enable_languagetool_plugin=_env_bool("ENABLE_LANGUATOOL_PLUGIN", cls.enable_languagetool_plugin),
+            enable_languagetool_plugin=_env_bool(
+                "ENABLE_LANGUAGETOOL_PLUGIN",
+                _env_bool("ENABLE_LANGUATOOL_PLUGIN", cls.enable_languagetool_plugin),
+            ),
             max_pdf_size_mb=_env_int("MAX_PDF_SIZE_MB", cls.max_pdf_size_mb),
             max_pdf_pages=_env_int("MAX_PDF_PAGES", cls.max_pdf_pages),
             max_pdf_chunks=_env_int("MAX_PDF_CHUNKS", cls.max_pdf_chunks),

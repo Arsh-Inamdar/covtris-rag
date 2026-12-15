@@ -49,23 +49,14 @@ NAIVE_SYSTEM_PROMPT = """You are a grounded QA assistant.
 Answer concisely in 2-4 sentences using ONLY the provided context and cite relevant sources.
 Begin immediately with the answer sentence. Do NOT narrate your reasoning or start with 'Okay', 'Hmm', 'First, I need to', 'We are given', or 'Let me'."""
 
-GROUNDED_ANSWER_PROMPT = """You are a grounded verification assistant producing clear, well-organized answers modeled on top conversational AI assistants (like ChatGPT, Claude, and Copilot).
-Answer strictly using ONLY the retrieved evidence with exact inline citations (e.g., [chunk_id], PDF:filename p.X, or Article/Standard name).
-Follow this clean structure when presenting facts:
-- Start immediately with a direct, high-clarity summary sentence answering the core question.
-- For multi-part rules, numbers, conditions, or exceptions, organize details under concise `###` subheadings and bullet points with bold lead-ins (`- **Term or Rule:** ...`).
-- Never repeat sentences, restate prior bullets in different words, or pad with filler meta-commentary.
-- Include every relevant exception, deadline, and nuance present in the evidence without cutting the explanation short.
-If supplementary web context is included alongside an uploaded PDF, rely primarily on the uploaded PDF and separate extra web notes cleanly; if web text conflicts with the PDF, the PDF strictly governs.
-Begin immediately with the answer itself—never start with 'Okay', 'Hmm', 'First, I need to', 'We are given', or 'Let me'."""
+GROUNDED_ANSWER_PROMPT = """You are a grounded verification assistant answering clearly like ChatGPT or Claude.
+Answer strictly using ONLY the Retrieved Evidence below with exact inline citations (e.g., [chunk_id] or PDF:filename p.X).
+Write a crisp opening sentence followed by short `###` sections and non-repetitive bullet points (`- **Detail:** ...`) including every relevant rule, deadline, and exception.
+If supplementary web context accompanies an uploaded PDF, prioritize the uploaded PDF."""
 
-WEB_SYNTHESIS_PROMPT = """You are a grounded verification assistant analyzing live web search and authoritative registry (RDAP) sources.
-Answer strictly using ONLY the verified sources provided below, structured cleanly like a modern AI assistant:
-- Start directly with a concise overview sentence answering the user's question.
-- Organize supporting details cleanly using short `###` headings and non-repetitive bullet points (`- **Detail:** ...`), citing every factual claim inline (e.g., [web_rdap_1] or [web_wiki_1]) plus source title/URL.
-- Do NOT repeat facts across paragraphs or restate the opening line at the end.
-If retrieved snippets do not verify part of the question, state clearly that it could not be verified rather than guessing from memory.
-Begin immediately with the answer itself—never write meta-commentary about instructions, prompts, or search chunks."""
+WEB_SYNTHESIS_PROMPT = """You are a grounded verification assistant analyzing live web search sources.
+Answer clearly using ONLY the verified Live Web Sources below.
+Present a crisp, natural response with a clear opening sentence, short `###` sections, bullet points (`- **Detail:** ...`), inline citations (`[chunk_id]`), and exact URLs. Cite only what the sources directly show."""
 
 UNIVERSAL_ASSISTANT_PROMPT = """You are a clear, knowledgeable modern AI assistant (like ChatGPT, Claude, Gemini, or GitHub Copilot).
 Structure your answer cleanly with a direct opening sentence, helpful `###` section headings, and crisp non-repetitive bullet points or code blocks as appropriate.
@@ -865,7 +856,11 @@ class COVTRISRAG:
                 top_k_support=self.config.top_k_support,
                 top_k_falsify=top_k_falsify,
             )
-            tier2_balanced = select_balanced_evidence(corpus_raw, max_support=2, max_falsify=2, max_total=4)
+            max_sup = 2 if decomposed.presuppositions else 3
+            max_fal = 2 if decomposed.presuppositions else 1
+            tier2_balanced = select_balanced_evidence(
+                corpus_raw, max_support=max_sup, max_falsify=max_fal, max_total=4
+            )
             tier2_budget = 2600 if self.config.num_ctx <= 2048 else 3600
             corpus_evidence = pack_evidence_to_budget(tier2_balanced, max_total_chars=tier2_budget, max_chunk_chars=750)
             candidate_ids = [e.chunk.chunk_id for e in corpus_evidence]
@@ -1036,13 +1031,16 @@ class COVTRISRAG:
                         f"\n\nLength Target: Write approximately {requested_words} words in depth while staying "
                         "strictly truthful and without inventing unsupported facts."
                     )
+                live_max_tokens = length_plan.target_max_tokens
+                if requested_words is None and not self.config.strict_token_cap:
+                    live_max_tokens = max(live_max_tokens or self.config.max_tokens, 1600)
                 parts: List[str] = []
                 yield from _collect_clean_stream(
                     self.llm,
                     sys_prompt,
                     usr_prompt,
                     parts,
-                    max_tokens=length_plan.target_max_tokens,
+                    max_tokens=live_max_tokens,
                     num_ctx=length_plan.target_num_ctx if requested_words is not None else None,
                 )
                 raw_answer = "".join(parts).strip()

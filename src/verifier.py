@@ -59,7 +59,7 @@ Respond ONLY with valid JSON:
 }"""
 
 VERIFY_WEB_PROMPT = """You are a strict open-web evidence verifier checking retrieved web, registry (RDAP), encyclopedia, news, code, and scholarly snippets.
-1. Set "corpus_covers_question" to true ONLY if at least one retrieved snippet directly and authoritatively answers or explicitly provides verified facts for the exact question, entity, or domain registration asked about. Set "corpus_covers_question" to false if snippets are weak, tangential, on a different entity/domain, or fail to support the specific facts asked.
+1. Set "corpus_covers_question" to true if at least one retrieved snippet directly answers or provides verified public facts/profiles for the exact question, person, entity, or domain registration asked about (even when one closed platform like LinkedIn cannot be directly scraped, as long as retrieved snippets verify public details for that exact entity). Set "corpus_covers_question" to false ONLY if snippets are off-topic, tangential, on a different person/acronym/domain, or contain no verifiable facts for the query.
 2. For EACH presupposition, evaluate it strictly against the retrieved snippets ("SUPPORTED", "CONTRADICTED", or "INSUFFICIENT").
 3. Cite exact chunk_ids used.
 

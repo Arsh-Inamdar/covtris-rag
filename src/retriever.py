@@ -35,7 +35,11 @@ def tokenize(text: str) -> List[str]:
 
 
 def content_keywords(text: str) -> set[str]:
-    return {t for t in tokenize(text) if len(t) > 2 and t not in RERANK_STOPWORDS}
+    return {
+        t
+        for t in tokenize(text)
+        if (len(t) > 2 or (len(t) >= 2 and t.isdigit())) and t not in RERANK_STOPWORDS
+    }
 
 
 def has_temporal_staleness_cue(query: str) -> bool:
@@ -236,12 +240,14 @@ class HybridDualPolarityRetriever:
 
     def _load_or_build_embeddings(self) -> List[List[float]]:
         texts = [f"{c.article} - {c.title} ({c.clause_type}): {c.text}" for c in self.chunks]
+        embed_id = getattr(self.embedder, "embed_model", type(self.embedder).__name__)
         if self.cache_path and self.cache_path.exists():
             try:
                 cached = json.loads(self.cache_path.read_text(encoding="utf-8"))
                 if (
                     isinstance(cached, dict)
                     and cached.get("chunk_ids") == [c.chunk_id for c in self.chunks]
+                    and cached.get("embed_model", embed_id) == embed_id
                     and len(cached.get("embeddings", [])) == len(self.chunks)
                 ):
                     return cached["embeddings"]
@@ -255,6 +261,7 @@ class HybridDualPolarityRetriever:
                 json.dumps(
                     {
                         "chunk_ids": [c.chunk_id for c in self.chunks],
+                        "embed_model": embed_id,
                         "embeddings": embeddings,
                     }
                 ),
@@ -348,29 +355,35 @@ class HybridDualPolarityRetriever:
         bm25_ranked = self._bm25_scores(query)
         dense_ranked = self._dense_scores(query)
         dense_map = {idx: sim for idx, sim in dense_ranked}
+        bm25_map = {idx: sc for idx, sc in bm25_ranked}
+        max_bm25 = max((sc for _, sc in bm25_ranked), default=0.0)
         q_kw = content_keywords(query)
         lam = compute_lexical_specificity(query, self._idf)
         alpha = 1.0 / (1.0 + math.exp(-(2.0 * lam - 0.5)))
 
+        w_bm25 = 0.85 + 0.50 * alpha
+        w_dense = 1.15 - 0.35 * alpha
         rrf_scores: Dict[int, float] = {}
         for rank, (idx, raw_score) in enumerate(bm25_ranked, start=1):
             if raw_score > 0.0:
-                rrf_scores[idx] = rrf_scores.get(idx, 0.0) + 1.0 / (self.rrf_k + rank)
+                rrf_scores[idx] = rrf_scores.get(idx, 0.0) + w_bm25 / (self.rrf_k + rank)
         for rank, (idx, raw_score) in enumerate(dense_ranked, start=1):
             if raw_score > 0.0:
-                rrf_scores[idx] = rrf_scores.get(idx, 0.0) + 1.0 / (self.rrf_k + rank)
+                dense_conf = min(1.0, raw_score / 0.35)
+                rrf_scores[idx] = rrf_scores.get(idx, 0.0) + (w_dense * dense_conf) / (self.rrf_k + rank)
 
         reranked: List[Tuple[int, float, float, float]] = []
-        lex_weight = 0.012 + 0.010 * alpha
+        lex_weight = 0.012 + 0.014 * alpha
         for idx, base_rrf in rrf_scores.items():
             doc_kw = self._doc_keywords[idx] if idx < len(self._doc_keywords) else set()
             lex_overlap = len(q_kw & doc_kw) / max(len(q_kw), 1) if q_kw else 0.0
+            bm25_norm = (bm25_map.get(idx, 0.0) / max_bm25) if max_bm25 > 0.0 else 0.0
             clause_bonus = (
                 0.004
                 if polarity == "falsify" and self.chunks[idx].clause_type in ("exception", "limit")
                 else 0.0
             )
-            combined = base_rrf + lex_weight * lex_overlap + clause_bonus
+            combined = base_rrf + lex_weight * lex_overlap + (0.014 * alpha * bm25_norm) + clause_bonus
             reranked.append((idx, combined, dense_map.get(idx, 0.0), lex_overlap))
 
         reranked.sort(key=lambda item: item[1], reverse=True)
@@ -408,10 +421,15 @@ class HybridDualPolarityRetriever:
                 if cid not in merged:
                     merged[cid] = item
                 elif item.score > merged[cid].score:
+                    keep_pol = (
+                        "support"
+                        if merged[cid].polarity == "support" and item.chunk.clause_type not in ("exception", "limit")
+                        else "falsify"
+                    )
                     merged[cid] = RetrievedEvidence(
                         chunk=item.chunk,
                         score=item.score,
-                        polarity="falsify",
+                        polarity=keep_pol,
                         dense_score=item.dense_score,
                         lexical_overlap=item.lexical_overlap,
                     )
