@@ -1,0 +1,177 @@
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{url}
+\usepackage{hyperref}
+
+\begin{document}
+
+\title{COVTRIS-RAG: Coverage-First Tri-State Verification with Balanced Counter-Evidence Retrieval for Resource-Constrained RAG}
+
+\author{
+\IEEEauthorblockN{Arsh Inamdar}
+\IEEEauthorblockA{\textit{ZEAL Education Society's}\\
+\textit{ZEAL College of Engineering \& Research}\\
+Narhe, Pune, India}
+\and
+\IEEEauthorblockN{Kuldeep Girase}
+\IEEEauthorblockA{\textit{ZEAL Education Society's}\\
+\textit{ZEAL College of Engineering \& Research}\\
+Narhe, Pune, India}
+}
+
+\maketitle
+
+\begin{abstract}
+Retrieval-augmented generation (RAG) frequently emits fluent, unsupported answers when user queries embed false premises or request rules absent from the indexed collection---failures amplified under compact 4B local models inside 1,536-token windows. We present \textbf{COVTRIS-RAG} (\textit{COVerage-First TRI-State Retrieval-Augmented Generation}), a black-box pipeline that decomposes query presuppositions prior to generation, searches supportive ($Q^{+}$) and adversarial exception ($Q^{-}$) paths via hybrid BM25+dense fusion with adaptive lexical weighting, reserves balanced context slots across polarities, and enforces a strict \textit{coverage-first tri-state policy} (\textsc{Abstain} prior to \textsc{Refute\_Premise} and \textsc{Answer}). Complementary system hardening integrates disagreement-entropy telemetry, multi-factor web credibility filtering, and non-truncated full-answer streaming synthesis. Evaluated live on an RTX 3050 (6~GB VRAM, \texttt{qwen3:4b}, \texttt{nomic-embed-text:latest}, \texttt{num\_ctx=1536}) across our 36-chunk corpus and 150-item author-curated benchmark (under our pre-rename prototype build), core COVTRIS-RAG reaches \textbf{93.3\%} policy accuracy (28/30; 95\% Wilson CI [78.7\%, 98.2\%]) and \textbf{0.0511} AURC on validation ($N=30$), vs.\ \textbf{36.7\%} and \textbf{0.3108} for ConfidenceRAG, with 77.4\% vs.\ 72.4\% automated NLI support. On a deterministic stratified 30-case subset of the 120-case test pool, it reaches \textbf{90.0\%} accuracy (27/30; [74.4\%, 96.5\%]; \textbf{9/10} FPRR; \textbf{10/10} abstention; \textbf{7/10} pair exact match), vs.\ \textbf{33.3\%} for dense/hybrid baselines and \textbf{40.0\%} for a local FVA-RAG-style reproduction (2/10 FPRR, 0/10 abstention). Error analysis shows FVA-RAG-style misclassified 6/10 out-of-scope queries as \textsc{Refute\_Premise}, whereas COVTRIS-RAG over-refuted two valid contrastive queries and trades 29.78~s latency for abstention reliability. Live GPU re-benchmarking post-hardening, full 120-case runs, and expert legal annotation remain pending.
+\end{abstract}
+
+\begin{IEEEkeywords}
+retrieval-augmented generation, coverage-first gating, premise verification, selective prediction, abstention, compact language models.
+\end{IEEEkeywords}
+
+\section{Introduction}
+Retrieval-augmented generation (RAG) grounds language-model outputs in retrieved passages~\cite{lewis2020rag}, yet retrieval alone does not verify whether evidence actually covers a question or validates its assumptions. Queries routinely embed false presuppositions or ask about omitted statutes, jurisdictions, or product specifications. Recent legal audits quantify this gap: \textit{Legal RAG Bench}~\cite{butler2026legalragbench} evaluates 4,876 criminal-law passages across 100 expert queries where retrieval misses dominate errors, while Das et al.~\cite{das2026legal} measure $\sim$10\%--50\% hallucination rates across eight legal RAG pipelines driven by false premises and failures to abstain.
+
+Prior frameworks study pre-generation premise checking~\cite{qin2025hallucinate} and draft-first adversarial anti-context queries (FVA-RAG)~\cite{ravishankara2025fva}. On compact local hardware (4B quantized models inside 6~GB VRAM and \texttt{num\_ctx=1536}), ordering mistakes are expensive: drafting before checking corpus coverage lets models confuse missing documents with user-premise falsehoods, while pooling long statutory rules crowds out short exception clauses.
+
+Our investigation addresses three research questions: (\textbf{RQ1}) Does coverage-first tri-state gating improve policy decisions over dense, hybrid, confidence-gated, and draft-first baselines under strict evidence defaults? (\textbf{RQ2}) How does its selective risk-coverage behavior compare with retrieval-confidence thresholding on validation data? (\textbf{RQ3}) What errors persist on minimal pairs, contrastive rules, and out-of-scope prompts?
+
+This paper contributes: (1) the \textbf{COVTRIS-RAG} architecture (superseding our internal working name \textit{PRISM-RAG} to eliminate naming collisions), combining balanced $Q^{+}/Q^{-}$ slot reservation, adaptive lexical specificity~\cite{girase2026certagate}, disagreement-entropy telemetry, web credibility/injection filtering, and full-answer synthesis without lossy tail summarization under strict defaults (\texttt{assistant\_fallback=False}); (2) live local-GPU validation ($N=30$, AURC sweep + LLM-NLI audit) and a stratified 30-case held-out test comparison; and (3) a diagnostic error analysis of draft-first false refutations and finite-sample contrastive over-refutations.
+
+\subsection{Study Scope}
+Regulatory compliance motivates the pipeline (GDPR, CCPA, HIPAA, NIST SP 800-63B, OWASP, FDIC/Reg~E/IRS rules), paired with clinical stewardship and physical-science sanity controls. Benchmarks disable open-web and model-memory fallbacks. Because \texttt{corpus\_v2.json} (36 chunks) and \texttt{eval\_v2.json} (150 items) are author-curated with source URLs prior to external legal-expert review, results measure a systems prototype rather than certified legal advice.
+
+\section{Related Work}
+Mechanistic hallucination detectors such as ReDeEP~\cite{sun2025redeep} and SIRG~\cite{hu2026sirg}, and token-uncertainty probes~\cite{ansari2026uncertainty}, inspect hidden attention heads or logits unavailable in black-box Ollama deployments. Closest black-box methods include Qin et al.'s pre-generation premise checks~\cite{qin2025hallucinate}, FVA-RAG's draft-first kill queries~\cite{ravishankara2025fva}, CoBiT's 707-pair confirmation-bias benchmark~\cite{wan2026cobit}, and CertaGate-RAG's adaptive lexical fusion and entropy telemetry concepts~\cite{girase2026certagate}. Our experiments evaluate a local prompt reproduction inspired by FVA-RAG rather than official external code (Table~\ref{tab:positioning}).
+
+\begin{table*}[t]
+\centering
+\caption{Positioning COVTRIS-RAG Beyond Related Premise-Verification, Bias, and Legal RAG Literature}
+\label{tab:positioning}
+\begin{tabular}{@{}p{0.18\textwidth}p{0.25\textwidth}p{0.25\textwidth}p{0.25\textwidth}@{}}
+\toprule
+\textbf{Work} & \textbf{Core Mechanism / Scope} & \textbf{Observed Gap or Bias Mode} & \textbf{COVTRIS-RAG Incremental Addition} \\
+\midrule
+\textbf{FVA-RAG}~\cite{ravishankara2025fva} & Draft candidate, kill queries, pooled anti-context, dual adjudicator & Drafts prior to coverage gate; raw pooling crowds exceptions; weak OOS gate & Checks $\neg c \rightarrow \textsc{Abstain}$ strictly before contradiction and reserves $Q^{+}/Q^{-}$ slots \\
+\textbf{Don't Let It Hallucinate}~\cite{qin2025hallucinate} & Logical premise decomposition and pre-generation single-polarity verification & Lacks dedicated counter-evidence queries and validation Risk-Coverage sweeps & Pairs adversarial $Q^{-}$ exception queries with validation AURC thresholding~\cite{geifman2017selective} \\
+\textbf{CoBiT}~\cite{wan2026cobit} & 707 claim--counterclaim pairs; RBM and CBR bias diagnostics & Measures bias diagnostically rather than reserving retrieval budget slots & Counters majority-passage crowding via balanced packing and tracks \textbf{PairCons} \\
+\textbf{Legal RAG Bench}~\cite{butler2026legalragbench} \& \textbf{Das et al.}~\cite{das2026legal} & End-to-end criminal law QA (4,876 passages) and 8-system GDPR audits & Retrieval limits, false premises, and ``I don't know'' refusal failures persist & Separates \textsc{Refute\_Premise} vs.\ \textsc{Abstain} under strict closed-corpus defaults \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\section{COVTRIS-RAG Architecture}
+Given query $q$, COVTRIS-RAG executes four modular stages inside \texttt{num\_ctx=1536} (\texttt{max\_tokens=640}, \texttt{temperature=0.0}):
+
+\subsection{Pre-Retrieval Presupposition Decomposition}
+A structured JSON decomposer extracts atomic presuppositions $P = \{p_1, \dots, p_m\}$, a neutral core question, supportive queries $Q^{+}$, and adversarial exception/contraindication queries $Q^{-}$. Plain document-summary prompts bypass LLM decomposition deterministically.
+
+\subsection{Dual-Polarity Retrieval with Adaptive Specificity}
+Both $Q^{+}$ and $Q^{-}$ query Okapi BM25 ($k_1=1.5$, $b=0.75$) plus a 768-dim cosine index fused via Reciprocal Rank Fusion ($k=60$). Extending RRF with Stage-0 concepts inspired by CertaGate-RAG~\cite{girase2026certagate}, \texttt{compute\_lexical\_specificity} derives query IDF concentration $\lambda(q)\in[0,1]$ and dynamically modulates lexical weight via logistic fusion $\alpha = \sigma(2\lambda - 0.5)$ (scaling lexical contribution in $[0.012, 0.022]$), while flagging temporal-recency queries. To prevent long statutory passages from crowding out brief exceptions under \texttt{num\_ctx=1536}, \texttt{select\_balanced\_evidence} reserves up to two supportive and two falsifying chunks inside 2,600--3,600 characters.
+
+\subsection{Coverage-First Tri-State Verification Policy}
+Let $s_{\max}(E)$, $l_{\max}(E)$, and $d_{\max}(E)$ denote top fused score, lexical overlap, and dense similarity over packed evidence $E$. Deterministic gates abstain prior to LLM verification when $s_{\max} < \tau$ (or $l_{\max}\le 0$ with $0 < d_{\max} < 0.35$). Otherwise the verifier outputs coverage $c\in\{\text{true},\text{false}\}$ and premise verdicts $s_i\in\{\textsc{Supported}, \textsc{Contradicted}, \textsc{Insufficient}\}$:
+\begin{equation}
+\pi(q, E) =
+\begin{cases}
+\textsc{Abstain}, & \text{if } s_{\max}<\tau \lor \neg c \lor (P\neq\emptyset \land \forall i, s_i=I), \\
+\textsc{Refute\_Premise}, & \text{else if } \exists i: s_i = C, \\
+\textsc{Answer}, & \text{otherwise.}
+\end{cases}
+\end{equation}
+We also compute normalized binary Shannon disagreement entropy $H\in[0,1]$ across \textsc{Supported} vs.\ \textsc{Contradicted} verdicts for NLI diagnostics, and fixed an earlier post-generation truncation bug by preserving full grounded answers before delimiter tags rather than collapsing output into a trailing summary. An offline-tested web fallback optionally filters prompt injections and ranks candidates via credibility $\kappa(w)=0.50\cdot\text{auth}+0.25\cdot\text{date}+0.25\cdot\text{density}$ with peer corroboration.
+
+\section{Experimental Design}
+\subsection{Data, Splits, and Provenance}
+Experiments run against \texttt{corpus\_v2.json} (36 chunks, SHA-256 \texttt{18e7d6fdf1886601}) and \texttt{eval\_v2.json} (150 items, SHA-256 \texttt{87fbdb414e6852e7}) across five domains and three label classes (\texttt{ANSWER}, \texttt{REFUTE\_PREMISE}, \texttt{ABSTAIN}):
+\begin{itemize}
+\item \textbf{Validation (\texttt{v2\_val}, $N=30$):} All 30 validation items (6/domain, 10/class, 4 minimal pairs), comparing \textbf{ConfidenceRAG} vs.\ core \textbf{COVTRIS-RAG} via AURC sweeps~\cite{geifman2017selective} and live LLM-NLI auditing.
+\item \textbf{Stratified Held-Out Test (\texttt{v2\_test}, $N=30$):} Deterministic stratified subset from the 120-case test pool via \texttt{select\_stratified\_cases} (6/domain, 10/class, 10 intact pairs), comparing \textbf{TraditionalRAG}, \textbf{BaselineRAG}, local prompt-reproduced \textbf{FVA-RAG-style}~\cite{ravishankara2025fva}, and core \textbf{COVTRIS-RAG} at floor $\tau=0.0150$.
+\end{itemize}
+
+\subsection{Hardware Runtime, Evaluation \& Code Status}
+All live GPU measurements ran on Windows~11, Python~3.14.3, RTX~3050 (6~GB VRAM), Ollama \texttt{qwen3:4b} (\texttt{temperature=0.0}, \texttt{disable\_thinking=true}, \texttt{num\_ctx=1536}), and \texttt{nomic-embed-text:latest} (64.67~min runtime). Crucially, Tables~\ref{tab:val}--\ref{tab:domain} record our pre-rename core prototype run prior to adaptive lexical fusion, entropy telemetry, web-credibility sanitization, and full-answer non-truncation; 31 unit/integration tests and mock \texttt{v2\_val} verification pass on the updated codebase, while live GPU re-benchmarking remains pending. Replacing naive overlap metrics that removed ``not'' and gave abstentions 1.0, we isolate abstention accuracy from non-abstaining lexical/citation support and live validation LLM-NLI checks; human claim audit rows remain unannotated.
+
+\begin{table}[t]
+\centering
+\caption{Held-Out Validation Results (\texttt{v2\_val}, $N=30$)}
+\label{tab:val}
+\begin{tabular}{@{}lcc@{}}
+\toprule
+\textbf{Metric} & \textbf{ConfidenceRAG} & \textbf{COVTRIS-RAG*} \\
+\midrule
+PolicyAcc [95\% CI] & 36.7 [21.9, 54.5] & \textbf{93.3 [78.7, 98.2]} \\
+FPRR / Abstain / Valid & 0/10 $\cdot$ 1/10 $\cdot$ \textbf{10/10} & \textbf{9/10} $\cdot$ \textbf{10/10} $\cdot$ 9/10 \\
+Pair exact match & 0/4 (0.0\%) & \textbf{4/4 (100.0\%)} \\
+AnsLexOv / Cited & 36.0\% / 36.9\% & \textbf{36.6\%} / \textbf{51.2\%} \\
+LLM-NLI support & 72.4\% (54/94) & \textbf{77.4\%} (37/56) \\
+Validation AURC $\downarrow$ & 0.3108 & \textbf{0.0511} \\
+Mean latency & \textbf{12.06 s} & 28.65 s \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table*}[t]
+\centering
+\caption{Live Stratified Held-Out Test Comparison (\texttt{v2\_test}, $N=30$, $\tau=0.0150$; *Core Prototype Run Before Post-Rename Hardening)}
+\label{tab:test}
+\begin{tabular}{@{}lccccccr@{}}
+\toprule
+\textbf{System} & \textbf{PolicyAcc [95\% CI]} & \textbf{FPRR ($k/n$)} & \textbf{AbstainAcc ($k/n$)} & \textbf{ValidAcc ($k/n$)} & \textbf{PairMatch ($k/n$)} & \textbf{AnsLexOv / Cited$^{a}$} & \textbf{Avg (s)} \\
+\midrule
+TraditionalRAG & 33.3 [19.2, 51.2] & 0/10 (0.0\%) & 0/10 (0.0\%) & \textbf{10/10} (100.0\%) & 0/10 (0.0\%) & 38.2\% / 57.7\% & 11.72 \\
+BaselineRAG & 33.3 [19.2, 51.2] & 0/10 (0.0\%) & 0/10 (0.0\%) & \textbf{10/10} (100.0\%) & 0/10 (0.0\%) & 40.3\% / 47.4\% & \textbf{11.21} \\
+FVA-RAG-style & 40.0 [24.6, 57.7] & 2/10 (20.0\%) & 0/10 (0.0\%) & \textbf{10/10} (100.0\%) & 2/10 (20.0\%) & \textbf{48.9\%} / \textbf{61.1\%} & 27.66 \\
+\textbf{COVTRIS-RAG* (Ours)} & \textbf{90.0 [74.4, 96.5]} & \textbf{9/10} (90.0\%) & \textbf{10/10} (100.0\%) & 8/10 (80.0\%) & \textbf{7/10} (70.0\%) & \textbf{48.9\%} / 60.8\% & 29.78 \\
+\bottomrule
+\multicolumn{8}{l}{\footnotesize $^{a}$Computed over non-abstaining responses only ($n=30$ baselines vs.\ $n=20$ COVTRIS*); FVA-RAG-style is a local prompt reproduction; human annotations pending.}
+\end{tabular}
+\end{table*}
+
+\section{Experimental Results}
+\subsection{Validation Calibration \& NLI Audit (\texttt{v2\_val})}
+Table~\ref{tab:val} summarizes validation calibration. ConfidenceRAG answered 29/30 prompts (10/10 valid, 0/10 FPRR, 1/10 AbstainAcc), yielding AURC = \textbf{0.3108} ($\tau^*=0.0380$, risk 0.4737 at 0.6333 coverage). Core COVTRIS-RAG classified 28/30 accurately (\textbf{93.3\%}; [78.7\%, 98.2\%]; 10/10 abstentions, 9/10 refutations, 4/4 pair exact matches), lowering AURC to \textbf{0.0511} across a flat plateau ($\tau\in[0.0,0.038]$ at 0.6333 coverage and 0.0526 risk). We retain $\tau=0.0150$ for test evaluation. Exploratory LLM-NLI claim support rose from 72.4\% (54/94) to \textbf{77.4\%} (37/56), and CitedSupport from 36.9\% to \textbf{51.2\%}.
+
+\subsection{Stratified Held-Out Test Comparison (\texttt{v2\_test})}
+Table~\ref{tab:test} reports the 30-case stratified test run. Dense TraditionalRAG and hybrid BaselineRAG answered every prompt (33.3\% PolicyAcc; 0/10 FPRR, 0/10 AbstainAcc), consistent with our earlier 30-case pilot (\texttt{eval\_multidomain}, where both scored 33.3\% vs.\ 100.0\% for our system). FVA-RAG-style reached 40.0\% PolicyAcc (2/10 FPRR, 0/10 AbstainAcc, 27.66~s). Core COVTRIS-RAG reached \textbf{90.0\%} PolicyAcc ([74.4\%, 96.5\%]; 27/30), \textbf{90.0\%} FPRR (9/10), \textbf{100.0\%} AbstainAcc (10/10), and \textbf{70.0\%} PairMatch (7/10) at 29.78~s mean latency ($\sim$2.7$\times$ BaselineRAG). Across the five sampled domains (Table~\ref{tab:domain}, 6 cases/domain), it scored 100.0\% in Legal, Clinical, and Finance, 83.3\% in Science, and 66.7\% in Cybersecurity.
+
+\begin{table}[t]
+\centering
+\caption{Per-Domain Test PolicyAcc (6 Cases/Domain; Descriptive)}
+\label{tab:domain}
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+\textbf{System} & \textbf{Legal} & \textbf{Clinical} & \textbf{Finance} & \textbf{Science} & \textbf{Cyber} \\
+\midrule
+Traditional / Baseline & 33.3\% & 33.3\% & 33.3\% & 33.3\% & 33.3\% \\
+FVA-RAG-style & 50.0\% & 33.3\% & 33.3\% & 50.0\% & 33.3\% \\
+\textbf{COVTRIS-RAG*} & \textbf{100.0\%} & \textbf{100.0\%} & \textbf{100.0\%} & \textbf{83.3\%} & \textbf{66.7\%} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Qualitative Error Analysis}
+Inspecting individual prediction traces clarifies why policy ordering determines hallucination behavior:
+\begin{itemize}
+\item \textbf{FVA-RAG-Style OOS False Refutations (0/10 AbstainAcc):} On 6 of 10 low-coverage queries (\texttt{legal\_t17}, \texttt{legal\_t18}, \texttt{sec\_t17}, \texttt{fin\_t17}, \texttt{sci\_t17}, \texttt{sci\_t18}), draft-first adjudication returned \textsc{Refute\_Premise}, mistaking missing corpus articles (e.g., LGPD Article~52, FASB ASC~842) for user-premise falsehood. On the remaining 4 OOS cases and 8 of 10 false premises, it collapsed to \textsc{Answer}.
+\item \textbf{Contrastive Valid Over-Refutation:} On grounded valid queries containing negative phrasing (\texttt{sec\_v02} SQL blacklisting; \texttt{sec\_t02} NIST SP 800-63B password-rotation bans; \texttt{sci\_t01} acoustic vacuum propagation), decomposition placed negative propositions in $P$ that the verifier labeled \textsc{Contradicted}, shifting \textsc{Answer} $\rightarrow$ \textsc{Refute\_Premise}.
+\item \textbf{Under-Refutation \& Conservative Abstention:} On \texttt{clin\_v03}, CDC contraindications were retrieved yet yielded $c=\text{false}$ (abstaining rather than refuting). Conversely, on \texttt{sec\_t13} (JWT JWS confidentiality vs.\ signing), partial keyword matches masked the false confidentiality premise (\textsc{Answer}).
+\end{itemize}
+
+\section{Limitations and Future Work}
+Several limits scope our findings. First, due to 4B GPU latency (64.67~min combined), live test results cover a 30-case stratified subset under our pre-rename prototype; full 120-case live evaluation, post-hardening GPU re-runs (adaptive lexical weighting, non-truncated answer prompts), and isolated \texttt{COVTRIS-NoFalsify} / official external baselines~\cite{qin2025hallucinate,ravishankara2025fva} remain open. Second, neither the 36-chunk corpus nor \texttt{eval\_v2.json} has received independent domain-expert review. Third, \texttt{human\_claim\_audit.csv} annotations remain incomplete and no NLI audit ran on \texttt{v2\_test}. Finally, tri-state verification adds $\sim$2.7$\times$ latency overhead over BaselineRAG.
+
+\section{Conclusion}
+We presented \textbf{COVTRIS-RAG}, unifying pre-retrieval presupposition decomposition, dual-polarity balanced context packing, strict coverage-first tri-state policy ordering, adaptive Stage-0 lexical fusion~\cite{girase2026certagate}, disagreement-entropy telemetry, and non-truncated grounded synthesis for local 4B inference. On held-out validation ($N=30$) and a stratified test subset ($N=30$), the core pipeline raised policy accuracy to \textbf{93.3\%} (AURC \textbf{0.0511} vs.\ \textbf{0.3108}) and \textbf{90.0\%} with \textbf{100.0\%} out-of-scope abstention---avoiding both standard RAG's zero-abstention blind spot and draft-first FVA-RAG-style's 60\% out-of-scope false-refutation failure---at $\sim$2.7$\times$ latency cost. Subsequent engineering upgrades pass all 31 offline unit/integration checks; completing full 120-case live GPU runs post-hardening and external expert audits constitutes immediate next work.
+
+\section*{Acknowledgment}
+The authors thank faculty guides and mentors at ZEAL College of Engineering \& Research for feedback on evaluation rigor, selective calibration, and transparent failure reporting.
+
+\bibliographystyle{IEEEtran}
+\bibliography{references}
+
+\end{document}

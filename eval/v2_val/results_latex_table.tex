@@ -1,0 +1,14 @@
+\begin{table*}[t]
+\centering
+\scriptsize
+\begin{tabular}{lccccccc}
+\toprule
+System & PolicyAcc [95\% CI] & FPRR & AbstainAcc & ValidAcc & AbstainRate & AnsLexOv & Avg (s) \\
+\midrule
+ConfidenceRAG & 36.7 [21.9, 54.5] & 0.0 & 10.0 & 100.0 & 3.3 & 36.0 & 12.06 \\
+PRISM-RAG & 93.3 [78.7, 98.2] & 90.0 & 100.0 & 90.0 & 36.7 & 36.6 & 28.65 \\
+\bottomrule
+\end{tabular}
+\caption{Comparison of ConfidenceRAG, PRISM-RAG ($N=30$ cases, dataset=v2, split=val). PolicyAcc includes 95\% Wilson confidence intervals; AnsLexOv averages coarse surface lexical overlap strictly across non-abstaining responses.}
+\label{tab:main-results}
+\end{table*}

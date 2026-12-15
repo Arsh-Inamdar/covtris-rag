@@ -1,0 +1,21 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "covtris-rag"
+version = "0.3.0"
+description = "COVTRIS-RAG: Coverage-first tri-state RAG system with Qdrant vector storage, persistent chat history & query vectors, answer format plugins, and live web/RDAP fallback."
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "pypdf>=4.0.0",
+    "qdrant-client>=1.12.0",
+]
+
+[project.scripts]
+covtris-rag = "src.web_ui:main"
+covtris-rag-cli = "run:main"
+
+[tool.setuptools.packages.find]
+include = ["src*", "eval*"]

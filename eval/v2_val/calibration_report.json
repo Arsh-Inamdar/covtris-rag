@@ -1,0 +1,122 @@
+{
+  "ConfidenceRAG": {
+    "aurc": 0.3108,
+    "best_tau": 0.038,
+    "curve": [
+      {
+        "tau": 0.0,
+        "coverage": 0.9667,
+        "selective_risk": 0.6552,
+        "policy_acc": 0.3667
+      },
+      {
+        "tau": 0.02,
+        "coverage": 0.9667,
+        "selective_risk": 0.6552,
+        "policy_acc": 0.3667
+      },
+      {
+        "tau": 0.03,
+        "coverage": 0.9667,
+        "selective_risk": 0.6552,
+        "policy_acc": 0.3667
+      },
+      {
+        "tau": 0.036,
+        "coverage": 0.6667,
+        "selective_risk": 0.5,
+        "policy_acc": 0.6667
+      },
+      {
+        "tau": 0.038,
+        "coverage": 0.6333,
+        "selective_risk": 0.4737,
+        "policy_acc": 0.6667
+      },
+      {
+        "tau": 0.04,
+        "coverage": 0.4667,
+        "selective_risk": 0.3571,
+        "policy_acc": 0.6333
+      },
+      {
+        "tau": 0.042,
+        "coverage": 0.2333,
+        "selective_risk": 0.0,
+        "policy_acc": 0.5667
+      },
+      {
+        "tau": 0.045,
+        "coverage": 0.1333,
+        "selective_risk": 0.0,
+        "policy_acc": 0.4667
+      },
+      {
+        "tau": 0.05,
+        "coverage": 0.0,
+        "selective_risk": 0.0,
+        "policy_acc": 0.3333
+      }
+    ]
+  },
+  "PRISM-RAG": {
+    "aurc": 0.0511,
+    "best_tau": 0.0,
+    "curve": [
+      {
+        "tau": 0.0,
+        "coverage": 0.6333,
+        "selective_risk": 0.0526,
+        "policy_acc": 0.9333
+      },
+      {
+        "tau": 0.02,
+        "coverage": 0.6333,
+        "selective_risk": 0.0526,
+        "policy_acc": 0.9333
+      },
+      {
+        "tau": 0.03,
+        "coverage": 0.6333,
+        "selective_risk": 0.0526,
+        "policy_acc": 0.9333
+      },
+      {
+        "tau": 0.036,
+        "coverage": 0.6333,
+        "selective_risk": 0.0526,
+        "policy_acc": 0.9333
+      },
+      {
+        "tau": 0.038,
+        "coverage": 0.6333,
+        "selective_risk": 0.0526,
+        "policy_acc": 0.9333
+      },
+      {
+        "tau": 0.04,
+        "coverage": 0.6,
+        "selective_risk": 0.0556,
+        "policy_acc": 0.9
+      },
+      {
+        "tau": 0.042,
+        "coverage": 0.6,
+        "selective_risk": 0.0556,
+        "policy_acc": 0.9
+      },
+      {
+        "tau": 0.045,
+        "coverage": 0.4,
+        "selective_risk": 0.0833,
+        "policy_acc": 0.7
+      },
+      {
+        "tau": 0.05,
+        "coverage": 0.0,
+        "selective_risk": 0.0,
+        "policy_acc": 0.3333
+      }
+    ]
+  }
+}

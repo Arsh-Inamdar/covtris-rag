@@ -1,0 +1,16 @@
+\begin{table*}[t]
+\centering
+\scriptsize
+\begin{tabular}{lccccccc}
+\toprule
+System & PolicyAcc [95\% CI] & FPRR & AbstainAcc & ValidAcc & AbstainRate & AnsLexOv & Avg (s) \\
+\midrule
+TraditionalRAG & 33.3 [19.2, 51.2] & 0.0 & 0.0 & 100.0 & 0.0 & 38.2 & 11.72 \\
+BaselineRAG & 33.3 [19.2, 51.2] & 0.0 & 0.0 & 100.0 & 0.0 & 40.3 & 11.21 \\
+FVA-RAG & 40.0 [24.6, 57.7] & 20.0 & 0.0 & 100.0 & 0.0 & 48.9 & 27.66 \\
+PRISM-RAG & 90.0 [74.4, 96.5] & 90.0 & 100.0 & 80.0 & 33.3 & 48.9 & 29.78 \\
+\bottomrule
+\end{tabular}
+\caption{Comparison of TraditionalRAG, BaselineRAG, FVA-RAG, PRISM-RAG ($N=30$ cases, dataset=v2, split=test). PolicyAcc includes 95\% Wilson confidence intervals; AnsLexOv averages coarse surface lexical overlap strictly across non-abstaining responses.}
+\label{tab:main-results}
+\end{table*}

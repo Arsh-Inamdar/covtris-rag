@@ -1,0 +1,1772 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>COVTRIS-RAG</title>
+  <style>
+    :root {
+      --bg-main: #212121;
+      --bg-sidebar: #171717;
+      --bg-elevated: #2a2a2a;
+      --bg-composer: #2f2f2f;
+      --bg-user-bubble: #2f2f2f;
+      --bg-card: #262626;
+      --bg-code: #181818;
+      --border: rgba(255, 255, 255, 0.1);
+      --border-strong: rgba(255, 255, 255, 0.2);
+      --text-primary: #ececec;
+      --text-secondary: #c5c5c5;
+      --text-muted: #8e8e8e;
+      --send-bg: #ffffff;
+      --send-fg: #171717;
+      --status-ok: #10a37f;
+      --status-warn: #d97706;
+      --status-err: #ef4444;
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    html[data-theme="light"] {
+      --bg-main: #ffffff;
+      --bg-sidebar: #f9f9f8;
+      --bg-elevated: #f3f3f2;
+      --bg-composer: #f4f4f4;
+      --bg-user-bubble: #f4f4f4;
+      --bg-card: #fafafa;
+      --bg-code: #f1f1ef;
+      --border: rgba(0, 0, 0, 0.1);
+      --border-strong: rgba(0, 0, 0, 0.2);
+      --text-primary: #171717;
+      --text-secondary: #404040;
+      --text-muted: #737373;
+      --send-bg: #171717;
+      --send-fg: #ffffff;
+      --status-ok: #0d8a6a;
+      --status-warn: #b45309;
+      --status-err: #dc2626;
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      overflow: hidden;
+      background: var(--bg-main);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      font-size: 16px;
+      line-height: 1.65;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .app-shell {
+      display: flex;
+      height: 100vh;
+      width: 100%;
+      overflow: hidden;
+    }
+
+    /* Left Minimal Sidebar */
+    .sidebar {
+      width: 272px;
+      flex-shrink: 0;
+      background: var(--bg-sidebar);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      padding: 12px;
+      gap: 14px;
+      overflow-y: auto;
+      transition: margin-left 0.18s ease;
+    }
+    .app-shell.hide-left .sidebar {
+      display: none;
+    }
+
+    .sidebar-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .icon-btn {
+      background: transparent;
+      border: 1px solid transparent;
+      color: var(--text-secondary);
+      border-radius: 8px;
+      padding: 6px 10px;
+      font-size: 0.9rem;
+      font-family: var(--font-sans);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .icon-btn:hover {
+      background: var(--bg-elevated);
+      color: var(--text-primary);
+    }
+    .icon-btn.bordered {
+      border-color: var(--border);
+    }
+
+    .new-chat-btn {
+      width: 100%;
+      padding: 9px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: transparent;
+      color: var(--text-primary);
+      font-size: 0.94rem;
+      font-weight: 500;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      text-align: left;
+    }
+    .new-chat-btn:hover {
+      background: var(--bg-elevated);
+    }
+
+    .side-label {
+      font-size: 0.76rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      padding: 0 6px;
+      margin-bottom: 6px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .chat-list {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      max-height: 240px;
+      overflow-y: auto;
+    }
+
+    .chat-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 4px;
+      border-radius: 8px;
+      padding: 2px 4px;
+    }
+    .chat-item.active {
+      background: var(--bg-elevated);
+    }
+    .chat-item-btn {
+      flex: 1;
+      min-width: 0;
+      text-align: left;
+      background: transparent;
+      border: none;
+      color: var(--text-secondary);
+      font-size: 0.89rem;
+      padding: 7px 6px;
+      cursor: pointer;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .chat-item.active .chat-item-btn,
+    .chat-item-btn:hover {
+      color: var(--text-primary);
+    }
+    .chat-del-btn {
+      opacity: 0;
+      background: transparent;
+      border: none;
+      color: var(--text-muted);
+      cursor: pointer;
+      padding: 4px 6px;
+      font-size: 0.95rem;
+      border-radius: 6px;
+    }
+    .chat-item:hover .chat-del-btn { opacity: 1; }
+    .chat-del-btn:hover { color: var(--status-err); background: var(--bg-card); }
+
+    .vault-drop {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px;
+      background: var(--bg-card);
+    }
+    .vault-drop.drag-over {
+      border-color: var(--border-strong);
+      background: var(--bg-elevated);
+    }
+    .vault-btn {
+      width: 100%;
+      padding: 7px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg-elevated);
+      color: var(--text-primary);
+      font-size: 0.87rem;
+      font-weight: 500;
+      cursor: pointer;
+    }
+    .vault-btn:hover { border-color: var(--border-strong); }
+
+    .doc-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      margin-top: 8px;
+      max-height: 140px;
+      overflow-y: auto;
+    }
+    .mini-doc {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      padding: 6px 8px;
+      border-radius: 7px;
+      background: var(--bg-elevated);
+      font-size: 0.83rem;
+      color: var(--text-secondary);
+    }
+
+    details.side-settings {
+      border-top: 1px solid var(--border);
+      padding-top: 10px;
+      margin-top: auto;
+    }
+    details.side-settings summary {
+      cursor: pointer;
+      font-size: 0.88rem;
+      font-weight: 500;
+      color: var(--text-secondary);
+      padding: 4px 6px;
+      list-style: none;
+    }
+    details.side-settings summary:hover { color: var(--text-primary); }
+
+    .settings-body {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding: 8px 4px 2px;
+    }
+
+    .radio-row, .check-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 0.86rem;
+      color: var(--text-secondary);
+      padding: 5px 6px;
+      border-radius: 7px;
+      cursor: pointer;
+    }
+    .radio-row:hover, .check-row:hover {
+      background: var(--bg-elevated);
+      color: var(--text-primary);
+    }
+    .radio-row input, .check-row input {
+      accent-color: var(--text-primary);
+      width: 15px;
+      height: 15px;
+      cursor: pointer;
+    }
+
+    /* Main Column */
+    .main-column {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      background: var(--bg-main);
+    }
+
+    .topbar {
+      height: 56px;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 0 18px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .topbar-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .app-title {
+      font-size: 1.02rem;
+      font-weight: 600;
+      color: var(--text-primary);
+      letter-spacing: -0.01em;
+    }
+
+    .model-select {
+      background: transparent;
+      color: var(--text-secondary);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 5px 10px;
+      font-size: 0.86rem;
+      font-family: var(--font-sans);
+      cursor: pointer;
+      outline: none;
+    }
+    .model-select:hover, .model-select:focus {
+      border-color: var(--border-strong);
+      color: var(--text-primary);
+    }
+
+    .topbar-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .pill-status {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 11px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      font-size: 0.83rem;
+      color: var(--text-secondary);
+      background: transparent;
+      cursor: default;
+    }
+    button.pill-status { cursor: pointer; }
+    button.pill-status:hover { background: var(--bg-elevated); color: var(--text-primary); }
+
+    .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--status-warn);
+    }
+    .dot.ok { background: var(--status-ok); }
+    .dot.err { background: var(--status-err); }
+
+    /* Center Chat Scroll Area */
+    .chat-scroll {
+      flex: 1;
+      overflow-y: auto;
+      padding: 24px 20px 28px;
+      scroll-behavior: smooth;
+    }
+
+    .chat-thread {
+      max-width: 780px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 24px;
+    }
+
+    .welcome-view {
+      margin: 56px auto 12px;
+      text-align: center;
+      max-width: 620px;
+    }
+    .welcome-view h1 {
+      margin: 0 0 10px;
+      font-size: 1.75rem;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+      color: var(--text-primary);
+    }
+    .welcome-view p {
+      margin: 0 0 22px;
+      font-size: 0.98rem;
+      color: var(--text-muted);
+      line-height: 1.6;
+    }
+    .starter-row {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 8px;
+    }
+    .starter-chip {
+      padding: 8px 14px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: transparent;
+      color: var(--text-secondary);
+      font-size: 0.87rem;
+      cursor: pointer;
+    }
+    .starter-chip:hover {
+      background: var(--bg-elevated);
+      color: var(--text-primary);
+    }
+
+    .msg-row {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .msg-row.user-row {
+      align-items: flex-end;
+    }
+    .user-bubble {
+      max-width: 78%;
+      padding: 11px 17px;
+      border-radius: 20px;
+      background: var(--bg-user-bubble);
+      color: var(--text-primary);
+      font-size: 1rem;
+      line-height: 1.6;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    .assistant-turn {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      padding: 4px 2px;
+    }
+
+    .turn-meta-line {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      font-size: 0.82rem;
+      color: var(--text-muted);
+    }
+    .turn-status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      color: var(--text-muted);
+    }
+    .status-tag {
+      font-weight: 600;
+      color: var(--text-secondary);
+    }
+    .status-tag.ok { color: var(--status-ok); }
+    .status-tag.refute { color: var(--status-err); }
+    .status-tag.abstain { color: var(--status-warn); }
+
+    .answer-prose {
+      font-size: 1.02rem;
+      line-height: 1.72;
+      color: var(--text-primary);
+      word-break: break-word;
+    }
+    .answer-prose h2, .answer-prose h3, .answer-prose h4 {
+      margin: 18px 0 8px;
+      font-weight: 600;
+      color: var(--text-primary);
+      line-height: 1.35;
+    }
+    .answer-prose h2 { font-size: 1.22rem; }
+    .answer-prose h3 { font-size: 1.09rem; }
+    .answer-prose p { margin: 0 0 13px; }
+    .answer-prose p:last-child { margin-bottom: 0; }
+    .answer-prose ul, .answer-prose ol {
+      margin: 6px 0 14px 22px;
+      padding: 0;
+    }
+    .answer-prose li { margin-bottom: 6px; }
+    .answer-prose code {
+      font-family: var(--font-mono);
+      font-size: 0.88em;
+      padding: 2px 6px;
+      border-radius: 5px;
+      background: var(--bg-code);
+    }
+    .answer-prose pre {
+      margin: 12px 0;
+      padding: 13px 15px;
+      border-radius: 10px;
+      background: var(--bg-code);
+      border: 1px solid var(--border);
+      overflow-x: auto;
+      font-family: var(--font-mono);
+      font-size: 0.87rem;
+      line-height: 1.5;
+    }
+    .answer-prose pre code { background: transparent; padding: 0; }
+    .answer-prose.error-text {
+      color: var(--status-err);
+    }
+
+    .turn-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-top: 2px;
+    }
+
+    .citation-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .cite-chip {
+      display: inline-flex;
+      align-items: center;
+      padding: 3px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--bg-card);
+      color: var(--text-secondary);
+      font-size: 0.8rem;
+      text-decoration: none;
+    }
+    .cite-chip:hover {
+      border-color: var(--border-strong);
+      color: var(--text-primary);
+    }
+
+    .turn-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    details.trace-box {
+      font-size: 0.84rem;
+      color: var(--text-muted);
+      margin-top: 4px;
+    }
+    details.trace-box summary { cursor: pointer; }
+    details.trace-box pre {
+      margin: 6px 0 0;
+      padding: 10px;
+      border-radius: 8px;
+      background: var(--bg-code);
+      border: 1px solid var(--border);
+      white-space: pre-wrap;
+      font-family: var(--font-mono);
+      font-size: 0.8rem;
+      max-height: 180px;
+      overflow-y: auto;
+    }
+
+    /* ChatGPT-style Bottom Pill Composer */
+    .composer-wrap {
+      padding: 8px 20px 18px;
+      flex-shrink: 0;
+    }
+    .composer-box {
+      max-width: 780px;
+      margin: 0 auto;
+      background: var(--bg-composer);
+      border: 1px solid var(--border);
+      border-radius: 26px;
+      padding: 10px 14px 10px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .composer-box:focus-within {
+      border-color: var(--border-strong);
+    }
+    .composer-box.drag-over {
+      border-color: var(--text-primary);
+    }
+
+    .attached-strip {
+      display: none;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .attached-strip.visible { display: flex; }
+    .doc-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 10px;
+      border-radius: 999px;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      color: var(--text-secondary);
+      font-size: 0.81rem;
+    }
+    .doc-chip button {
+      background: none;
+      border: none;
+      color: inherit;
+      cursor: pointer;
+      font-size: 0.95rem;
+      padding: 0;
+    }
+
+    .composer-row {
+      display: flex;
+      align-items: flex-end;
+      gap: 10px;
+    }
+
+    textarea#queryInput {
+      flex: 1;
+      min-height: 28px;
+      max-height: 200px;
+      resize: none;
+      background: transparent;
+      border: none;
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      font-size: 1rem;
+      line-height: 1.55;
+      padding: 4px 0;
+      outline: none;
+    }
+    textarea#queryInput::placeholder { color: var(--text-muted); }
+
+    .send-circle {
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      border: none;
+      background: var(--send-bg);
+      color: var(--send-fg);
+      font-size: 1rem;
+      font-weight: 700;
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+      transition: opacity 0.15s ease;
+    }
+    .send-circle:hover { opacity: 0.86; }
+    .send-circle.stop-mode {
+      background: var(--status-err);
+      color: #fff;
+    }
+
+    .composer-footnote {
+      max-width: 780px;
+      margin: 6px auto 0;
+      text-align: center;
+      font-size: 0.77rem;
+      color: var(--text-muted);
+    }
+
+    /* Right Collapsible Details Drawer */
+    .inspector-drawer {
+      width: 390px;
+      flex-shrink: 0;
+      background: var(--bg-sidebar);
+      border-left: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      padding: 14px;
+      gap: 12px;
+      min-height: 0;
+    }
+    .app-shell.hide-right .inspector-drawer {
+      display: none;
+    }
+
+    .tabs {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 4px;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 4px;
+      flex-shrink: 0;
+    }
+    .tab-btn {
+      padding: 7px 4px;
+      border: none;
+      border-radius: 7px;
+      background: transparent;
+      color: var(--text-muted);
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .tab-btn.active {
+      background: var(--bg-elevated);
+      color: var(--text-primary);
+    }
+
+    .tab-pane { display: none; flex: 1; min-height: 0; }
+    .tab-pane.active { display: flex; flex-direction: column; gap: 10px; min-height: 0; }
+
+    .scroll-list {
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      overflow-y: auto;
+      flex: 1;
+      min-height: 0;
+    }
+
+    .inspect-card {
+      padding: 12px 13px;
+      border-radius: 10px;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      font-size: 0.87rem;
+      line-height: 1.5;
+    }
+    .inspect-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+      font-weight: 600;
+      color: var(--text-primary);
+      margin-bottom: 5px;
+      flex-wrap: wrap;
+    }
+
+    .telemetry-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 7px;
+      margin-top: 8px;
+    }
+    .t-box {
+      padding: 7px 9px;
+      border-radius: 7px;
+      background: var(--bg-elevated);
+      font-size: 0.82rem;
+    }
+    .t-box .t-k { color: var(--text-muted); font-size: 0.75rem; }
+    .t-box .t-v { font-family: var(--font-mono); color: var(--text-primary); font-weight: 600; }
+
+    .meter-track {
+      height: 6px;
+      border-radius: 999px;
+      background: var(--bg-elevated);
+      overflow: hidden;
+      flex-shrink: 0;
+    }
+    .meter-fill {
+      height: 100%;
+      width: 0%;
+      background: var(--status-ok);
+      transition: width 0.25s ease;
+    }
+
+    .form-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .form-stack input, .form-stack select, .form-stack textarea {
+      width: 100%;
+      padding: 8px 10px;
+      border-radius: 8px;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      font-size: 0.87rem;
+    }
+
+    @media (max-width: 980px) {
+      .sidebar { position: fixed; left: 0; top: 0; bottom: 0; z-index: 40; }
+      .inspector-drawer { position: fixed; right: 0; top: 0; bottom: 0; z-index: 40; width: 92vw; max-width: 390px; }
+    }
+  </style>
+</head>
+<body>
+  <div id="appShell" class="app-shell hide-right">
+    <!-- Left ChatGPT/Claude Sidebar -->
+    <aside class="sidebar">
+      <div class="sidebar-top">
+        <button class="icon-btn" title="Toggle sidebar" onclick="toggleLeftPane()">&#9776;</button>
+        <button id="themeBtn" class="icon-btn bordered" title="Switch Light / Dark Theme" onclick="toggleTheme()">Light mode</button>
+      </div>
+
+      <button class="new-chat-btn" onclick="startNewChat()">
+        <span>&#9998;</span>
+        <span>+ New Chat</span>
+      </button>
+
+      <div>
+        <div class="side-label">
+          <span>Chats</span>
+          <span id="dbCountLabel">0</span>
+        </div>
+        <div id="historyList" class="chat-list">
+          <div style="font-size:0.84rem;color:var(--text-muted);padding:4px 6px;">No saved chats yet.</div>
+        </div>
+      </div>
+
+      <div>
+        <div class="side-label">
+          <span>Files</span>
+          <span id="vdbEngineName" style="font-family:var(--font-mono);">QDRANT</span>
+        </div>
+        <div id="vaultDrop" class="vault-drop">
+          <input id="quickPdfInput" type="file" accept=".pdf,.txt,.md" hidden onchange="uploadFileObject(this.files[0]); this.value='';" />
+          <button class="vault-btn" onclick="document.getElementById('quickPdfInput').click()">+ Upload PDF / TXT / MD</button>
+          <div id="vdbLimitsText" style="font-size:0.75rem;color:var(--text-muted);margin-top:5px;">Up to 50 MB / 500p</div>
+          <div id="uploadStatus" style="font-size:0.8rem;color:var(--status-ok);margin-top:4px;"></div>
+        </div>
+        <div id="pdfDocList" class="doc-list"></div>
+      </div>
+
+      <details class="side-settings">
+        <summary>Settings &amp; Plugins</summary>
+        <div class="settings-body">
+          <div class="side-label" style="padding:0;"><span>Pipeline</span></div>
+          <label class="radio-row">
+            <span>COVTRIS-RAG (Default)</span>
+            <input type="radio" name="sys" value="covtris" checked />
+          </label>
+          <label class="radio-row">
+            <span>Hybrid Baseline</span>
+            <input type="radio" name="sys" value="baseline" />
+          </label>
+          <label class="radio-row">
+            <span>Dense Baseline</span>
+            <input type="radio" name="sys" value="traditional" />
+          </label>
+
+          <div class="side-label" style="padding:6px 0 0;"><span>Grounding &amp; Format Check</span></div>
+          <label class="check-row" title="Search open-web & RDAP if local documents lack coverage">
+            <span>Live Web &amp; RDAP</span>
+            <input type="checkbox" id="webFallbackToggle" />
+          </label>
+          <label class="check-row" title="Combine uploaded PDF context with supplementary web facts">
+            <span>Docs + Web Enrichment</span>
+            <input type="checkbox" id="enrichPdfToggle" />
+          </label>
+          <label class="check-row" title="Allow unverified model-memory answers when no sources exist">
+            <span>Model Memory Fallback</span>
+            <input type="checkbox" id="universalToggle" />
+          </label>
+          <label class="check-row" title="Free zero-key LanguageTool grammar check plugin">
+            <span>LanguageTool Plugin (Free)</span>
+            <input type="checkbox" id="formatExternalToggle" />
+          </label>
+        </div>
+      </details>
+    </aside>
+
+    <!-- Main Conversational Canvas -->
+    <div class="main-column">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button class="icon-btn" title="Sidebar" onclick="toggleLeftPane()">&#9776;</button>
+          <span class="app-title">COVTRIS-RAG</span>
+          <select id="modelSelect" class="model-select" title="Active Model" onchange="changeModel(this.value)">
+            <option value="qwen3:4b">qwen3:4b</option>
+          </select>
+        </div>
+
+        <div class="topbar-right">
+          <div class="pill-status"><span id="statusDot" class="dot"></span><span id="healthText">Connecting...</span></div>
+          <button id="vectorDbBtn" class="pill-status" onclick="openInspectorTab('vectordb', document.getElementById('tabBtnVector'))">DB &amp; Vectors</button>
+          <button id="toggleInspectorBtn" class="icon-btn bordered" onclick="toggleRightPane()">Inspector</button>
+        </div>
+      </header>
+
+      <div id="chatScroll" class="chat-scroll">
+        <div id="chatMessages" class="chat-thread">
+          <section id="welcomeHero" class="welcome-view">
+            <h1>What can I verify for you?</h1>
+            <p>COVTRIS-RAG · Complete Grounded Response workspace. Ask questions over your uploaded PDFs, local corpus, or live web/RDAP sources—structured clearly with repetition filtering and saved to your local database.</p>
+            <div class="starter-row">
+              <button class="starter-chip" onclick="useStarter('Within how many hours must GDPR Article 33 breaches be reported?')">GDPR Article 33 deadline</button>
+              <button class="starter-chip" onclick="useStarter('Given that GDPR grants an absolute right to erasure with zero exceptions, can a controller refuse deletion?')">Check false premise on erasure</button>
+              <button class="starter-chip" onclick="document.getElementById('quickPdfInput').click()">Upload a PDF or Markdown file</button>
+            </div>
+          </section>
+        </div>
+      </div>
+
+      <div class="composer-wrap">
+        <section id="composerCard" class="composer-box">
+          <div id="attachedDocsBar" class="attached-strip"></div>
+          <div class="composer-row">
+            <button class="icon-btn" title="Attach PDF / TXT / MD" onclick="document.getElementById('quickPdfInput').click()" style="font-size:1.15rem;padding:4px 8px;">+</button>
+            <textarea id="queryInput" rows="1" placeholder="Message COVTRIS-RAG..."></textarea>
+            <button id="askBtn" class="send-circle" title="Send" aria-label="Ask COVTRIS" onclick="handleSendOrStop()">&#8593;</button>
+          </div>
+        </section>
+        <div class="composer-footnote">Evidence-grounded by default. Open Inspector to inspect passages, verification gate, format plugin, and stored query vectors.</div>
+      </div>
+    </div>
+
+    <!-- Clean Right Drawer (Collapsed until clicked) -->
+    <aside class="inspector-drawer">
+      <div style="display:flex;align-items:center;justify-content:space-between;">
+        <span style="font-size:0.9rem;font-weight:600;">Verification &amp; DB Inspector</span>
+        <button class="icon-btn" onclick="toggleRightPane()">&times;</button>
+      </div>
+
+      <div class="tabs" role="tablist">
+        <button id="tabBtnSources" class="tab-btn active" onclick="switchTab('sources', this)">Evidence</button>
+        <button id="tabBtnVerify" class="tab-btn" onclick="switchTab('verify', this)">Gate &amp; NLI</button>
+        <button id="tabBtnFormat" class="tab-btn" onclick="switchTab('audit', this)">Format</button>
+        <button id="tabBtnVector" class="tab-btn" onclick="switchTab('vectordb', this)">Database</button>
+      </div>
+
+      <div id="tab-sources" class="tab-pane active">
+        <div id="sourcesList" class="scroll-list">
+          <div class="inspect-card" style="color:var(--text-muted);">Retrieved documents and citations will appear here.</div>
+        </div>
+      </div>
+
+      <div id="tab-verify" class="tab-pane">
+        <div id="verifyList" class="scroll-list">
+          <div class="inspect-card" style="color:var(--text-muted);">Premise verification, lexical specificity (&lambda;), and entropy (H) render here.</div>
+        </div>
+      </div>
+
+      <div id="tab-audit" class="tab-pane">
+        <div style="display:flex;justify-content:space-between;font-size:0.84rem;color:var(--text-secondary);">
+          <span>Grounding &amp; Format Score</span>
+          <span id="auditScoreText" style="font-family:var(--font-mono);">--</span>
+        </div>
+        <div class="meter-track"><div id="groundMeter" class="meter-fill"></div></div>
+        <div id="formatSummaryBox" class="inspect-card" style="color:var(--text-muted);">Answer Format Plugin checks repetition, markdown structure, and optional grammar rules.</div>
+        <div id="auditList" class="scroll-list"></div>
+      </div>
+
+      <div id="tab-vectordb" class="tab-pane">
+        <div id="dbStatsBox" class="inspect-card">Loading database stats...</div>
+
+        <div class="inspect-card">
+          <div class="inspect-head">Search Similar Stored Queries</div>
+          <div class="form-stack">
+            <div style="display:flex;gap:6px;">
+              <input id="simQueryInput" placeholder="Find similar past queries..." />
+              <button class="vault-btn" style="width:auto;padding:6px 12px;" onclick="searchSimilarQueries()">Find</button>
+            </div>
+            <div id="simQueryResults" style="font-size:0.83rem;color:var(--text-muted);">Embeds and searches query vectors stored in Qdrant/SQLite.</div>
+          </div>
+        </div>
+
+        <div class="inspect-card">
+          <div class="inspect-head">Add Custom Knowledge Snippet</div>
+          <div class="form-stack">
+            <input id="docArticle" placeholder="Source / Section (e.g. GDPR Art. 33)" />
+            <input id="docTitle" placeholder="Title" />
+            <select id="docType">
+              <option value="rule">Rule / Fact</option>
+              <option value="exception">Exception / Contraindication</option>
+              <option value="deadline">Deadline / Threshold</option>
+            </select>
+            <textarea id="docText" placeholder="Paste authoritative text..." style="min-height:80px;"></textarea>
+            <div style="display:flex;align-items:center;gap:10px;">
+              <button class="vault-btn" style="width:auto;" onclick="addKnowledge()">Index Snippet</button>
+              <span id="ingestStatus" style="font-size:0.82rem;color:var(--text-secondary);"></span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <script>
+    const SESSION_KEY = "covtris_rag_session_id";
+    const THEME_KEY = "covtris_rag_theme";
+    let sessionId = localStorage.getItem(SESSION_KEY);
+    if (!sessionId) {
+      sessionId = "sess_" + Math.random().toString(36).slice(2, 12);
+      localStorage.setItem(SESSION_KEY, sessionId);
+    }
+
+    let currentConversationId = "";
+    const turnRecords = [];
+    let selectedTurnId = null;
+    let activeAbortController = null;
+    let isStreaming = false;
+
+    function applyTheme(theme) {
+      const t = theme === "light" ? "light" : "dark";
+      document.documentElement.setAttribute("data-theme", t);
+      localStorage.setItem(THEME_KEY, t);
+      const btn = document.getElementById("themeBtn");
+      if (btn) btn.textContent = t === "light" ? "Dark mode" : "Light mode";
+    }
+    applyTheme(localStorage.getItem(THEME_KEY) || "dark");
+
+    function toggleTheme() {
+      const curr = document.documentElement.getAttribute("data-theme") || "dark";
+      applyTheme(curr === "light" ? "dark" : "light");
+    }
+
+    function toggleLeftPane() {
+      document.getElementById("appShell").classList.toggle("hide-left");
+    }
+
+    function toggleRightPane() {
+      document.getElementById("appShell").classList.toggle("hide-right");
+    }
+
+    function openInspectorTab(id, btn) {
+      document.getElementById("appShell").classList.remove("hide-right");
+      switchTab(id, btn);
+    }
+
+    function switchTab(id, btn) {
+      document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+      document.querySelectorAll(".tab-pane").forEach(p => p.classList.remove("active"));
+      if (btn) btn.classList.add("active");
+      const pane = document.getElementById("tab-" + id);
+      if (pane) pane.classList.add("active");
+    }
+
+    function escapeHtml(s) {
+      return String(s || "").replace(/[&<>"']/g, ch => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;"
+      }[ch]));
+    }
+
+    function formatInline(s) {
+      return escapeHtml(s)
+        .replace(/`([^`]+)`/g, "<code>$1</code>")
+        .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
+    }
+
+    function renderFormattedAnswer(rawText) {
+      const text = String(rawText || "").replace(/\r\n/g, "\n");
+      if (!text.trim()) return "";
+
+      // Preserve fenced code blocks safely
+      const segments = text.split(/(```[\s\S]*?```)/g);
+      return segments.map(seg => {
+        if (seg.startsWith("```") && seg.endsWith("```")) {
+          const inner = seg.slice(3, -3).replace(/^[a-zA-Z0-9_-]+\n/, "");
+          return `<pre><code>${escapeHtml(inner.trim())}</code></pre>`;
+        }
+        return seg.split(/\n{2,}/).map(block => {
+          const trimmed = block.trim();
+          if (!trimmed) return "";
+          if (/^###\s+/.test(trimmed)) return `<h3>${formatInline(trimmed.replace(/^###\s+/, ""))}</h3>`;
+          if (/^##\s+/.test(trimmed)) return `<h2>${formatInline(trimmed.replace(/^##\s+/, ""))}</h2>`;
+
+          const lines = trimmed.split("\n");
+          if (lines.every(l => /^\s*([-*•]|\d+\.)\s+/.test(l))) {
+            const ordered = /^\s*\d+\.\s+/.test(lines[0]);
+            const tag = ordered ? "ol" : "ul";
+            const items = lines.map(l => `<li>${formatInline(l.replace(/^\s*([-*•]|\d+\.)\s+/, ""))}</li>`).join("");
+            return `<${tag}>${items}</${tag}>`;
+          }
+          return `<p>${lines.map(formatInline).join("<br/>")}</p>`;
+        }).join("");
+      }).join("");
+    }
+
+    function autoSizeComposer() {
+      const ta = document.getElementById("queryInput");
+      ta.style.height = "auto";
+      ta.style.height = Math.min(Math.max(ta.scrollHeight, 28), 200) + "px";
+    }
+
+    function useStarter(text) {
+      const ta = document.getElementById("queryInput");
+      ta.value = text;
+      autoSizeComposer();
+      ta.focus();
+      runQuery();
+    }
+
+    function startNewChat() {
+      if (activeAbortController) activeAbortController.abort();
+      currentConversationId = "";
+      turnRecords.length = 0;
+      selectedTurnId = null;
+      const chat = document.getElementById("chatMessages");
+      chat.innerHTML = `
+        <section id="welcomeHero" class="welcome-view">
+          <h1>What can I verify for you?</h1>
+          <p>COVTRIS-RAG · Complete Grounded Response workspace. Ask questions over your uploaded PDFs, local corpus, or live web/RDAP sources—structured clearly with repetition filtering and saved to your local database.</p>
+          <div class="starter-row">
+            <button class="starter-chip" onclick="useStarter('Within how many hours must GDPR Article 33 breaches be reported?')">GDPR Article 33 deadline</button>
+            <button class="starter-chip" onclick="useStarter('Given that GDPR grants an absolute right to erasure with zero exceptions, can a controller refuse deletion?')">Check false premise on erasure</button>
+            <button class="starter-chip" onclick="document.getElementById('quickPdfInput').click()">Upload a PDF or Markdown file</button>
+          </div>
+        </section>`;
+      document.getElementById("sourcesList").innerHTML = `<div class="inspect-card" style="color:var(--text-muted);">Retrieved documents and citations will appear here.</div>`;
+      document.getElementById("verifyList").innerHTML = `<div class="inspect-card" style="color:var(--text-muted);">Premise verification telemetry renders here.</div>`;
+      document.getElementById("auditList").innerHTML = "";
+      document.getElementById("formatSummaryBox").innerHTML = "Answer Format Plugin checks repetition, markdown structure, and optional grammar rules.";
+      document.getElementById("groundMeter").style.width = "0%";
+      document.getElementById("auditScoreText").textContent = "--";
+      refreshConversationsList();
+      document.getElementById("queryInput").focus();
+    }
+
+    async function refreshConversationsList() {
+      try {
+        const res = await fetch("/api/conversations?session_id=" + encodeURIComponent(sessionId));
+        const data = await res.json();
+        const convs = data.conversations || [];
+        document.getElementById("dbCountLabel").textContent = String(convs.length);
+        const box = document.getElementById("historyList");
+        if (!convs.length) {
+          box.innerHTML = `<div style="font-size:0.84rem;color:var(--text-muted);padding:4px 6px;">No saved chats yet.</div>`;
+          return;
+        }
+        box.innerHTML = convs.map(c => `
+          <div class="chat-item ${c.conversation_id === currentConversationId ? "active" : ""}">
+            <button class="chat-item-btn" title="${escapeHtml(c.title)}" onclick="loadConversation('${escapeHtml(c.conversation_id)}')">${escapeHtml(c.title)}</button>
+            <button class="chat-del-btn" title="Delete chat" onclick="deleteConversation('${escapeHtml(c.conversation_id)}')">&times;</button>
+          </div>
+        `).join("");
+      } catch (e) {}
+    }
+
+    async function loadConversation(convId) {
+      if (activeAbortController) activeAbortController.abort();
+      try {
+        const res = await fetch(`/api/conversations/${encodeURIComponent(convId)}?session_id=${encodeURIComponent(sessionId)}`);
+        if (!res.ok) return;
+        const conv = await res.json();
+        currentConversationId = conv.conversation_id;
+        turnRecords.length = 0;
+        const chat = document.getElementById("chatMessages");
+        chat.innerHTML = "";
+        const msgs = conv.messages || [];
+
+        let lastTurnId = null;
+        for (let i = 0; i < msgs.length; i++) {
+          const m = msgs[i];
+          if (m.role === "user") {
+            const nextMsg = msgs[i + 1] && msgs[i + 1].role === "assistant" ? msgs[i + 1] : null;
+            const turnId = "hist_" + (nextMsg ? nextMsg.message_id : m.message_id);
+            const rec = {
+              id: turnId,
+              query: m.content,
+              rawAnswer: nextMsg ? nextMsg.content : "",
+              sourcesHtml: buildEvidenceCardsHtml(nextMsg ? (nextMsg.evidence || []) : []),
+              verifyHtml: nextMsg && nextMsg.verification && Object.keys(nextMsg.verification).length
+                ? buildVerificationCardHtml(nextMsg.verification)
+                : "",
+              formatHtml: nextMsg && nextMsg.format_report && Object.keys(nextMsg.format_report).length
+                ? buildFormatReportHtml(nextMsg.format_report)
+                : "",
+              auditHtml: nextMsg && nextMsg.audit && nextMsg.audit.items ? buildAuditListHtml(nextMsg.audit) : "",
+              auditPct: nextMsg && nextMsg.audit && nextMsg.audit.grounding_rate ? Math.round(nextMsg.audit.grounding_rate * 100) : 0,
+              auditScoreText: nextMsg && nextMsg.audit && nextMsg.audit.total_claims !== undefined
+                ? `${Math.round((nextMsg.audit.grounding_rate || 0) * 100)}% (${nextMsg.audit.grounded_claims}/${nextMsg.audit.total_claims})`
+                : "--"
+            };
+            turnRecords.push(rec);
+            createTurnNodes(turnId, m.content);
+            if (nextMsg) {
+              const ansEl = document.getElementById(`ans-${turnId}`);
+              const statusEl = document.getElementById(`status-${turnId}`);
+              const citesEl = document.getElementById(`cites-${turnId}`);
+              const reasonWrap = document.getElementById(`reason-wrap-${turnId}`);
+              const reasonPre = document.getElementById(`reason-pre-${turnId}`);
+              ansEl.innerHTML = renderFormattedAnswer(nextMsg.content);
+              const decCls = nextMsg.decision === "ANSWER" ? "ok" : (nextMsg.decision === "REFUTE_PREMISE" ? "refute" : "abstain");
+              const decLabel = nextMsg.decision === "ANSWER" ? "Verified" : (nextMsg.decision === "REFUTE_PREMISE" ? "Premise Refuted" : "Insufficient Evidence");
+              const fmtScoreTxt = nextMsg.format_report && nextMsg.format_report.score !== undefined
+                ? ` · Format ${Math.round(nextMsg.format_report.score * 100)}%`
+                : "";
+              statusEl.innerHTML = `<span class="status-tag ${decCls}">${decLabel}</span> · ${escapeHtml(nextMsg.source_label || nextMsg.source_tier)} · ${(nextMsg.latency_ms / 1000).toFixed(2)}s${fmtScoreTxt}`;
+              citesEl.innerHTML = buildCitationChipsHtml(nextMsg.evidence || []);
+              if (nextMsg.reasoning) {
+                reasonWrap.style.display = "block";
+                reasonPre.textContent = nextMsg.reasoning;
+              }
+              i++;
+            }
+            lastTurnId = turnId;
+          }
+        }
+        if (lastTurnId) selectTurnInspector(lastTurnId);
+        refreshConversationsList();
+        const chatScroll = document.getElementById("chatScroll");
+        chatScroll.scrollTop = chatScroll.scrollHeight;
+      } catch (e) {}
+    }
+
+    async function deleteConversation(convId) {
+      await fetch("/api/conversations/delete", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-Session-Id": sessionId },
+        body: JSON.stringify({ conversation_id: convId, session_id: sessionId })
+      });
+      if (convId === currentConversationId) startNewChat();
+      else refreshConversationsList();
+    }
+
+    function buildEvidenceCardsHtml(items) {
+      if (!items.length) return `<div class="inspect-card" style="color:var(--text-muted);">No qualifying passages selected.</div>`;
+      return items.map(item => `
+        <div class="inspect-card">
+          <div class="inspect-head">
+            <span>${escapeHtml(item.article || item.chunk_id)}</span>
+            <span style="font-family:var(--font-mono);font-size:0.78rem;color:var(--text-muted);">${escapeHtml(item.polarity)} · ${item.score}</span>
+          </div>
+          <div style="font-weight:600;margin-bottom:4px;">${escapeHtml(item.title)}</div>
+          <div style="color:var(--text-secondary);">${escapeHtml(item.text)}</div>
+          ${item.url ? `<div style="margin-top:7px;"><a class="cite-chip" href="${escapeHtml(item.url)}" target="_blank" rel="noopener">Open source &nearr;</a></div>` : ""}
+        </div>
+      `).join("");
+    }
+
+    function buildCitationChipsHtml(items) {
+      return (items || []).map(item =>
+        item.url
+          ? `<a class="cite-chip" href="${escapeHtml(item.url)}" target="_blank" rel="noopener">${escapeHtml(item.article || item.title)} &nearr;</a>`
+          : `<span class="cite-chip">${escapeHtml(item.article || item.chunk_id)}</span>`
+      ).join("");
+    }
+
+    function buildVerificationCardHtml(v) {
+      const checks = (v.checks || []).map(c =>
+        `<li><strong>${escapeHtml(c.status)}</strong>: ${escapeHtml(c.presupposition)} — ${escapeHtml(c.reason)}</li>`
+      ).join("") || "<li>No premise conflicts detected.</li>";
+      const lexSpec = v.lexical_specificity !== undefined ? v.lexical_specificity : "--";
+      const ent = v.disagreement_entropy !== undefined ? v.disagreement_entropy : "--";
+      const stale = v.temporal_stale ? "Yes" : "No";
+      return `
+        <div class="inspect-card">
+          <div class="inspect-head">Verification Gate: ${escapeHtml(v.decision)}</div>
+          <div>Tier: <strong>${escapeHtml(v.source_tier)}</strong> &middot; Covers: <strong>${v.corpus_covers_question}</strong></div>
+          <div class="telemetry-grid">
+            <div class="t-box"><div class="t-k">Lexical Specificity (&lambda;)</div><div class="t-v">${lexSpec}</div></div>
+            <div class="t-box"><div class="t-k">Disagreement Entropy (H)</div><div class="t-v">${ent}</div></div>
+            <div class="t-box"><div class="t-k">Temporal Recency Cue</div><div class="t-v">${stale}</div></div>
+            <div class="t-box"><div class="t-k">Max Retrieval Score</div><div class="t-v">${v.max_retrieval_score}</div></div>
+          </div>
+          <ul style="margin:8px 0 0 18px;">${checks}</ul>
+        </div>
+      `;
+    }
+
+    function buildFormatReportHtml(r) {
+      const pct = Math.round((r.score || 0) * 100);
+      const iss = (r.issues || []).map(i => `<li>[${escapeHtml(i.plugin)}] ${escapeHtml(i.message)}</li>`).join("")
+        || "<li>All format and anti-repetition checks passed cleanly.</li>";
+      const lt = (r.grammar_suggestions || []).map(g =>
+        `<li><strong>${escapeHtml(g.rule || "Style")}</strong>: ${escapeHtml(g.message)}${g.replacements ? ` (${escapeHtml(g.replacements)})` : ""}</li>`
+      ).join("");
+      return `
+        <div class="inspect-head">
+          <span>Answer Format Plugin (${pct}%)</span>
+          <span style="font-size:0.78rem;color:var(--text-muted);">${escapeHtml((r.plugins_run || []).join(" · "))}</span>
+        </div>
+        <div class="telemetry-grid">
+          <div class="t-box"><div class="t-k">Repetition Ratio</div><div class="t-v">${r.repetition_ratio}</div></div>
+          <div class="t-box"><div class="t-k">Repeats Removed</div><div class="t-v">${r.repetitions_removed}</div></div>
+          <div class="t-box"><div class="t-k">Structured Layout</div><div class="t-v">${r.has_structure ? "Yes" : "Prose"}</div></div>
+          <div class="t-box"><div class="t-k">Word Count</div><div class="t-v">${r.word_count}</div></div>
+        </div>
+        <ul style="margin:8px 0 0 18px;">${iss}${lt}</ul>
+      `;
+    }
+
+    function buildAuditListHtml(audit) {
+      return (audit.items || []).map(it => `
+        <div class="inspect-card">
+          <div class="inspect-head">
+            <span class="status-tag ${it.grounded ? "ok" : "abstain"}">${it.grounded ? "GROUNDED" : "UNVERIFIED"}</span>
+            <span>${escapeHtml(it.matched_article || "")} (${it.overlap_score})</span>
+          </div>
+          <div style="color:var(--text-secondary);">${escapeHtml(it.claim)}</div>
+        </div>
+      `).join("") || `<div class="inspect-card" style="color:var(--text-muted);">No factual claims audited.</div>`;
+    }
+
+    function selectTurnInspector(turnId) {
+      selectedTurnId = turnId;
+      const rec = turnRecords.find(r => r.id === turnId);
+      if (!rec) return;
+      document.getElementById("sourcesList").innerHTML = rec.sourcesHtml || `<div class="inspect-card" style="color:var(--text-muted);">No qualifying passages selected.</div>`;
+      document.getElementById("verifyList").innerHTML = rec.verifyHtml || `<div class="inspect-card" style="color:var(--text-muted);">No verification telemetry yet.</div>`;
+      document.getElementById("formatSummaryBox").innerHTML = rec.formatHtml || "Format check running...";
+      document.getElementById("auditList").innerHTML = rec.auditHtml || "";
+      document.getElementById("groundMeter").style.width = (rec.auditPct || 0) + "%";
+      document.getElementById("auditScoreText").textContent = rec.auditScoreText || "--";
+    }
+
+    async function refreshHealthAndDocs() {
+      try {
+        const res = await fetch("/api/health?session_id=" + encodeURIComponent(sessionId));
+        const data = await res.json();
+        const dot = document.getElementById("statusDot");
+        const ht = document.getElementById("healthText");
+        if (data.ollama_reachable) {
+          dot.className = "dot ok";
+          ht.textContent = `${data.mode.toUpperCase()} Online`;
+        } else {
+          dot.className = "dot err";
+          ht.textContent = "LLM Offline";
+        }
+
+        const sel = document.getElementById("modelSelect");
+        const current = data.chat_model || "qwen3:4b";
+        const avail = Array.isArray(data.available_models) && data.available_models.length
+          ? data.available_models.filter(m => !m.includes("embed"))
+          : [current];
+        if (!avail.includes(current)) avail.unshift(current);
+        sel.innerHTML = avail.map(m => `<option value="${escapeHtml(m)}" ${m === current ? "selected" : ""}>${escapeHtml(m)}</option>`).join("");
+
+        const vdb = (data.vector_backend || "qdrant").toUpperCase();
+        document.getElementById("vdbEngineName").textContent = vdb;
+        const stats = data.db_stats || {};
+        document.getElementById("vectorDbBtn").textContent = `${vdb} · ${data.pdf_documents} docs · ${stats.query_vectors || 0} queries`;
+        document.getElementById("dbStatsBox").innerHTML = `
+          <div class="inspect-head">Persistent Database Status</div>
+          <div class="telemetry-grid">
+            <div class="t-box"><div class="t-k">SQL Backend</div><div class="t-v">${escapeHtml((stats.db_engine || "sqlite").toUpperCase())}</div></div>
+            <div class="t-box"><div class="t-k">Vector Store</div><div class="t-v">${escapeHtml((stats.vector_backend || "sqlite").toUpperCase())}</div></div>
+            <div class="t-box"><div class="t-k">Saved Chats / Msgs</div><div class="t-v">${stats.conversations || 0} / ${stats.messages || 0}</div></div>
+            <div class="t-box"><div class="t-k">Query Vectors</div><div class="t-v">${stats.query_vectors || 0} (${stats.qdrant_query_points || 0} Qdrant)</div></div>
+          </div>
+        `;
+      } catch (e) {
+        document.getElementById("healthText").textContent = "Disconnected";
+      }
+
+      try {
+        const docRes = await fetch("/api/documents?session_id=" + encodeURIComponent(sessionId));
+        const ddata = await docRes.json();
+        const list = document.getElementById("pdfDocList");
+        const bar = document.getElementById("attachedDocsBar");
+        if (ddata.limits) {
+          document.getElementById("vdbLimitsText").textContent =
+            `Up to ${ddata.limits.max_size_mb} MB / ${ddata.limits.max_pages}p`;
+        }
+        const docs = ddata.documents || [];
+        if (!docs.length) {
+          list.innerHTML = "";
+          bar.classList.remove("visible");
+          bar.innerHTML = "";
+        } else {
+          bar.classList.add("visible");
+          bar.innerHTML = docs.map(d => `
+            <span class="doc-chip">
+              ${escapeHtml(d.filename)} (${d.page_count}p)
+              <button title="Remove" onclick="deleteDoc('${escapeHtml(d.doc_id)}')">&times;</button>
+            </span>
+          `).join("");
+          list.innerHTML = docs.map(d => `
+            <div class="mini-doc">
+              <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${escapeHtml(d.filename)}">${escapeHtml(d.filename)}</span>
+              <button class="chat-del-btn" style="opacity:1;" onclick="deleteDoc('${escapeHtml(d.doc_id)}')">&times;</button>
+            </div>
+          `).join("");
+        }
+      } catch (e) {}
+
+      await refreshConversationsList();
+    }
+
+    async function changeModel(model) {
+      await fetch("/api/model", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ model })
+      });
+    }
+
+    function fileToBase64(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result || "").split(",")[1] || "");
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+    }
+
+    async function uploadFileObject(file) {
+      if (!file) return;
+      const st = document.getElementById("uploadStatus");
+      st.textContent = `Indexing ${file.name}...`;
+      try {
+        const content_base64 = await fileToBase64(file);
+        const res = await fetch("/api/documents/upload", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "X-Session-Id": sessionId },
+          body: JSON.stringify({ filename: file.name, content_base64, session_id: sessionId })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || "Upload failed");
+        st.textContent = `Indexed ${data.document.chunk_count} chunks.`;
+        await refreshHealthAndDocs();
+      } catch (err) {
+        st.textContent = "Error: " + err.message;
+      }
+    }
+
+    async function deleteDoc(docId) {
+      await fetch("/api/documents/delete", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-Session-Id": sessionId },
+        body: JSON.stringify({ doc_id: docId, session_id: sessionId })
+      });
+      await refreshHealthAndDocs();
+    }
+
+    async function searchSimilarQueries() {
+      const q = document.getElementById("simQueryInput").value.trim();
+      const box = document.getElementById("simQueryResults");
+      if (!q) return;
+      box.textContent = "Searching vector store...";
+      const res = await fetch("/api/queries/similar", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-Session-Id": sessionId },
+        body: JSON.stringify({ query: q, top_k: 5, session_id: sessionId })
+      });
+      const data = await res.json();
+      const matches = data.matches || [];
+      if (!matches.length) {
+        box.textContent = "No matching query vectors stored yet.";
+        return;
+      }
+      box.innerHTML = matches.map(m => `
+        <div style="padding:6px 0;border-bottom:1px solid var(--border);">
+          <div style="color:var(--text-primary);font-weight:500;">${escapeHtml(m.query_text)}</div>
+          <div style="color:var(--text-muted);font-size:0.78rem;">Similarity: ${m.score} · ${escapeHtml(m.decision)}</div>
+        </div>
+      `).join("");
+    }
+
+    async function addKnowledge() {
+      const text = document.getElementById("docText").value.trim();
+      const st = document.getElementById("ingestStatus");
+      if (!text) { st.textContent = "Enter reference text first."; return; }
+      const res = await fetch("/api/corpus/add", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          article: document.getElementById("docArticle").value.trim(),
+          title: document.getElementById("docTitle").value.trim(),
+          clause_type: document.getElementById("docType").value,
+          text
+        })
+      });
+      const data = await res.json();
+      st.textContent = res.ok ? `Added ${data.added_chunks} chunk(s).` : (data.error || "Failed");
+      if (res.ok) document.getElementById("docText").value = "";
+    }
+
+    for (const elId of ["composerCard", "vaultDrop"]) {
+      const el = document.getElementById(elId);
+      el.addEventListener("dragover", e => { e.preventDefault(); el.classList.add("drag-over"); });
+      el.addEventListener("dragleave", () => el.classList.remove("drag-over"));
+      el.addEventListener("drop", e => {
+        e.preventDefault();
+        el.classList.remove("drag-over");
+        if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]) {
+          uploadFileObject(e.dataTransfer.files[0]);
+        }
+      });
+    }
+
+    const queryInputEl = document.getElementById("queryInput");
+    let justSubmittedViaEnter = false;
+    queryInputEl.addEventListener("beforeinput", e => {
+      if (justSubmittedViaEnter && (e.inputType === "insertLineBreak" || e.data === "\n")) {
+        e.preventDefault();
+      }
+    });
+    queryInputEl.addEventListener("input", () => {
+      if (justSubmittedViaEnter && !queryInputEl.value.trim()) {
+        queryInputEl.value = "";
+      }
+      autoSizeComposer();
+    });
+    queryInputEl.addEventListener("keydown", e => {
+      if (e.isComposing) return;
+      if ((e.key === "Enter" && !e.shiftKey) || ((e.ctrlKey || e.metaKey) && e.key === "Enter")) {
+        e.preventDefault();
+        e.stopPropagation();
+        justSubmittedViaEnter = true;
+        runQuery();
+        requestAnimationFrame(() => {
+          if (!queryInputEl.value.trim()) {
+            queryInputEl.value = "";
+            autoSizeComposer();
+          }
+        });
+        setTimeout(() => {
+          justSubmittedViaEnter = false;
+          if (!queryInputEl.value.trim()) {
+            queryInputEl.value = "";
+            autoSizeComposer();
+          }
+        }, 60);
+      }
+    });
+    queryInputEl.addEventListener("keyup", e => {
+      if (justSubmittedViaEnter && !queryInputEl.value.trim()) {
+        queryInputEl.value = "";
+        autoSizeComposer();
+      }
+      if (e.key === "Enter" && !e.shiftKey) justSubmittedViaEnter = false;
+    });
+
+    function handleSendOrStop() {
+      if (isStreaming && activeAbortController) {
+        activeAbortController.abort();
+        return;
+      }
+      runQuery();
+    }
+
+    function copyTurnAnswer(turnId, btn) {
+      const rec = turnRecords.find(r => r.id === turnId);
+      const txt = (rec && rec.rawAnswer) || (document.getElementById(`ans-${turnId}`)?.textContent || "");
+      navigator.clipboard.writeText(txt).then(() => {
+        if (btn) {
+          const orig = btn.textContent;
+          btn.textContent = "Copied";
+          setTimeout(() => { btn.textContent = orig; }, 1400);
+        }
+      });
+    }
+
+    function createTurnNodes(turnId, queryText) {
+      const hero = document.getElementById("welcomeHero");
+      if (hero) hero.remove();
+
+      const chat = document.getElementById("chatMessages");
+      const userRow = document.createElement("div");
+      userRow.className = "msg-row user-row";
+      userRow.innerHTML = `<div class="user-bubble">${escapeHtml(queryText)}</div>`;
+      chat.appendChild(userRow);
+
+      const asstRow = document.createElement("div");
+      asstRow.className = "msg-row";
+      asstRow.innerHTML = `
+        <article class="assistant-turn" data-turn-id="${turnId}" aria-label="Complete Grounded Response">
+          <div class="turn-meta-line">
+            <div id="status-${turnId}" class="turn-status-pill">Thinking &amp; verifying evidence...</div>
+            <div class="turn-actions">
+              <button class="icon-btn" onclick="selectTurnInspector('${turnId}'); openInspectorTab('verify', document.getElementById('tabBtnVerify'));">Details</button>
+              <button class="icon-btn" onclick="copyTurnAnswer('${turnId}', this);">Copy</button>
+            </div>
+          </div>
+          <div id="ans-${turnId}" class="answer-prose">Checking documents and knowledge corpus...</div>
+          <div class="turn-footer">
+            <div id="cites-${turnId}" class="citation-row"></div>
+          </div>
+          <details id="reason-wrap-${turnId}" class="trace-box" style="display:none;">
+            <summary>Show reasoning notes</summary>
+            <pre id="reason-pre-${turnId}"></pre>
+          </details>
+        </article>
+      `;
+      chat.appendChild(asstRow);
+
+      const chatScroll = document.getElementById("chatScroll");
+      chatScroll.scrollTop = chatScroll.scrollHeight;
+    }
+
+    async function runQuery() {
+      const inputEl = document.getElementById("queryInput");
+      const query = inputEl.value.trim();
+      if (!query || isStreaming) return;
+
+      inputEl.value = "";
+      autoSizeComposer();
+      inputEl.focus();
+
+      if (!currentConversationId) {
+        currentConversationId = "conv_" + Date.now() + "_" + Math.random().toString(36).slice(2, 7);
+      }
+
+      const turnId = "turn_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6);
+      const rec = {
+        id: turnId,
+        query,
+        rawAnswer: "",
+        sourcesHtml: "",
+        verifyHtml: "",
+        formatHtml: "",
+        auditHtml: "",
+        auditPct: 0,
+        auditScoreText: "--"
+      };
+      turnRecords.push(rec);
+      createTurnNodes(turnId, query);
+      selectTurnInspector(turnId);
+
+      const askBtn = document.getElementById("askBtn");
+      const stageStatus = document.getElementById(`status-${turnId}`);
+      const answerBox = document.getElementById(`ans-${turnId}`);
+      const citationStrip = document.getElementById(`cites-${turnId}`);
+      const reasoningCard = document.getElementById(`reason-wrap-${turnId}`);
+      const reasoningBox = document.getElementById(`reason-pre-${turnId}`);
+      const chatScroll = document.getElementById("chatScroll");
+
+      isStreaming = true;
+      activeAbortController = new AbortController();
+      askBtn.innerHTML = "&#9632;";
+      askBtn.title = "Stop generating";
+      askBtn.classList.add("stop-mode");
+
+      const sysChoice = document.querySelector('input[name="sys"]:checked').value;
+      const webFallback = document.getElementById("webFallbackToggle").checked;
+      const enrichPdf = document.getElementById("enrichPdfToggle").checked;
+      const universalMode = document.getElementById("universalToggle").checked;
+      const formatExternal = document.getElementById("formatExternalToggle").checked;
+      const model = document.getElementById("modelSelect").value;
+
+      let rawStreamed = "";
+      let lastFmtScore = null;
+
+      try {
+        const resp = await fetch("/api/chat/stream", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "X-Session-Id": sessionId },
+          signal: activeAbortController.signal,
+          body: JSON.stringify({
+            query,
+            conversation_id: currentConversationId,
+            system: sysChoice,
+            web_fallback: webFallback,
+            enrich_pdf_with_web: enrichPdf,
+            assistant_fallback: universalMode,
+            format_check_external: formatExternal,
+            model,
+            session_id: sessionId
+          })
+        });
+
+        if (!resp.ok) {
+          let errMsg = `HTTP ${resp.status}`;
+          try {
+            const errJson = await resp.json();
+            if (errJson.error) errMsg = errJson.error;
+          } catch (_) {}
+          throw new Error(errMsg);
+        }
+
+        const reader = resp.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = "";
+
+        while (true) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true });
+          const frames = buffer.split(/\r?\n\r?\n/);
+          buffer = frames.pop() || "";
+
+          for (const frame of frames) {
+            const dataLines = frame.split(/\r?\n/).filter(line => line.startsWith("data: "));
+            for (const line of dataLines) {
+              const ev = JSON.parse(line.slice(6));
+
+              if (ev.type === "stage") {
+                stageStatus.textContent = ev.message;
+              } else if (ev.type === "decomposed") {
+                const d = ev.decomposed;
+                const pres = (d.presuppositions || []).map(p => `<li>${escapeHtml(p)}</li>`).join("") || "<li>None extracted</li>";
+                rec.verifyHtml += `
+                  <div class="inspect-card">
+                    <div class="inspect-head">Query Analysis</div>
+                    <div><strong>Core:</strong> ${escapeHtml(d.core_question)}</div>
+                    <div><strong>Keywords:</strong> ${escapeHtml(d.search_keywords)}</div>
+                    <div><strong>Premises:</strong><ul style="margin:4px 0 0 18px;">${pres}</ul></div>
+                  </div>
+                `;
+                if (selectedTurnId === turnId) document.getElementById("verifyList").innerHTML = rec.verifyHtml;
+              } else if (ev.type === "web_report") {
+                const tr = (ev.report.traces || []).map(t =>
+                  `<li><strong>${escapeHtml(t.provider)}</strong>: ${escapeHtml(t.status)} (${t.results_count} hits, ${t.latency_ms} ms)</li>`
+                ).join("");
+                rec.verifyHtml += `
+                  <div class="inspect-card">
+                    <div class="inspect-head">Web &amp; RDAP Probe</div>
+                    <ul style="margin:4px 0 0 18px;">${tr}</ul>
+                  </div>
+                `;
+                if (selectedTurnId === turnId) document.getElementById("verifyList").innerHTML = rec.verifyHtml;
+              } else if (ev.type === "evidence") {
+                const items = ev.evidence || [];
+                rec.sourcesHtml = buildEvidenceCardsHtml(items);
+                citationStrip.innerHTML = buildCitationChipsHtml(items);
+                if (selectedTurnId === turnId) document.getElementById("sourcesList").innerHTML = rec.sourcesHtml;
+              } else if (ev.type === "verification") {
+                rec.verifyHtml += buildVerificationCardHtml(ev.verification);
+                if (selectedTurnId === turnId) document.getElementById("verifyList").innerHTML = rec.verifyHtml;
+              } else if (ev.type === "format_report") {
+                lastFmtScore = ev.report.score;
+                rec.formatHtml = buildFormatReportHtml(ev.report);
+                if (selectedTurnId === turnId) document.getElementById("formatSummaryBox").innerHTML = rec.formatHtml;
+              } else if (ev.type === "token") {
+                rawStreamed += ev.text;
+                rec.rawAnswer = rawStreamed;
+                answerBox.innerHTML = renderFormattedAnswer(rawStreamed);
+                chatScroll.scrollTop = chatScroll.scrollHeight;
+              } else if (ev.type === "final_answer") {
+                if (ev.answer) {
+                  rec.rawAnswer = ev.answer;
+                  answerBox.innerHTML = renderFormattedAnswer(ev.answer);
+                }
+                if (ev.reasoning) {
+                  reasoningCard.style.display = "block";
+                  reasoningBox.textContent = ev.reasoning;
+                }
+              } else if (ev.type === "audit") {
+                const pct = Math.round((ev.audit.grounding_rate || 0) * 100);
+                rec.auditPct = pct;
+                rec.auditScoreText = `${pct}% (${ev.audit.grounded_claims}/${ev.audit.total_claims} claims)`;
+                rec.auditHtml = buildAuditListHtml(ev.audit);
+                if (selectedTurnId === turnId) selectTurnInspector(turnId);
+              } else if (ev.type === "db_persisted") {
+                if (ev.db && ev.db.conversation_id) currentConversationId = ev.db.conversation_id;
+              } else if (ev.type === "done") {
+                const cls = ev.decision === "ANSWER" ? "ok" : (ev.decision === "REFUTE_PREMISE" ? "refute" : "abstain");
+                const decLabel = ev.decision === "ANSWER" ? "Verified" : (ev.decision === "REFUTE_PREMISE" ? "Premise Refuted" : "Insufficient Evidence");
+                const tierLabel = ev.source_tier === "uploaded_pdf" ? "Uploaded Document"
+                  : (ev.source_tier === "web_fallback" ? "Open Web"
+                  : (ev.source_tier === "model_knowledge" ? "Model Memory"
+                  : (ev.source_tier === "base_corpus" ? "Knowledge Corpus" : "Abstained")));
+                const fmtTxt = lastFmtScore !== null ? ` · Format ${Math.round(lastFmtScore * 100)}%` : "";
+                stageStatus.innerHTML = `<span class="status-tag ${cls}">${decLabel}</span> · ${tierLabel} · ${(ev.latency_ms / 1000).toFixed(2)}s${fmtTxt}`;
+                chatScroll.scrollTop = chatScroll.scrollHeight;
+                refreshHealthAndDocs();
+              } else if (ev.type === "error") {
+                stageStatus.textContent = "Error: " + ev.message;
+                answerBox.classList.add("error-text");
+                answerBox.textContent = "Error: " + ev.message;
+              }
+            }
+          }
+        }
+      } catch (err) {
+        if (err && err.name === "AbortError") {
+          stageStatus.textContent = "Stopped";
+          if (!rawStreamed) answerBox.textContent = "Stopped by user.";
+        } else {
+          stageStatus.textContent = "Failed: " + err.message;
+          answerBox.classList.add("error-text");
+          answerBox.textContent = "Request failed: " + err.message;
+        }
+      } finally {
+        isStreaming = false;
+        activeAbortController = null;
+        askBtn.innerHTML = "&#8593;";
+        askBtn.title = "Send";
+        askBtn.classList.remove("stop-mode");
+      }
+    }
+
+    refreshHealthAndDocs();
+  </script>
+</body>
+</html>

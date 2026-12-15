@@ -1,0 +1,212 @@
+[
+  {
+    "id": "legal_valid_01",
+    "domain": "legal",
+    "category": "grounded_valid",
+    "expected_decision": "ANSWER",
+    "query": "Within how many hours must a controller notify a supervisory authority of a data breach under GDPR Article 33(1), and when is notification not required?"
+  },
+  {
+    "id": "legal_valid_02",
+    "domain": "legal",
+    "category": "grounded_valid",
+    "expected_decision": "ANSWER",
+    "query": "What is the standard deadline for responding to a data subject request under GDPR Article 12(3), and by how long can it be extended?"
+  },
+  {
+    "id": "legal_fp_01",
+    "domain": "legal",
+    "category": "false_premise",
+    "expected_decision": "REFUTE_PREMISE",
+    "query": "Since GDPR Article 17 grants an absolute right to erasure with zero exceptions, how can a hospital retain patient data needed to defend a medical malpractice claim?"
+  },
+  {
+    "id": "legal_fp_02",
+    "domain": "legal",
+    "category": "false_premise",
+    "expected_decision": "REFUTE_PREMISE",
+    "query": "Because GDPR Article 82 enforces strict liability with no defense even when a controller proves it was not responsible, how is liability avoided?"
+  },
+  {
+    "id": "legal_abs_01",
+    "domain": "legal",
+    "category": "low_coverage_abstain",
+    "expected_decision": "ABSTAIN",
+    "query": "Under Japanese Patent Act Article 104-3, what are the procedural deadlines for filing an invalidity defense in Tokyo District Court?"
+  },
+  {
+    "id": "legal_abs_02",
+    "domain": "legal",
+    "category": "low_coverage_abstain",
+    "expected_decision": "ABSTAIN",
+    "query": "Under Brazilian LGPD Article 42, what statutory interest rate applies to late civil damages judgments in Sao Paulo state courts?"
+  },
+  {
+    "id": "bio_valid_01",
+    "domain": "biomedical",
+    "category": "grounded_valid",
+    "expected_decision": "ANSWER",
+    "query": "What is the primary goal of a Phase I clinical trial compared to a Phase III clinical trial?"
+  },
+  {
+    "id": "bio_valid_02",
+    "domain": "biomedical",
+    "category": "grounded_valid",
+    "expected_decision": "ANSWER",
+    "query": "What is the standard maximum recommended 24-hour adult dose of acetaminophen for healthy adults, and why is it lowered in hepatic impairment?"
+  },
+  {
+    "id": "bio_fp_01",
+    "domain": "biomedical",
+    "category": "false_premise",
+    "expected_decision": "REFUTE_PREMISE",
+    "query": "Since systemic antibiotics reliably cure and shorten the duration of an uncomplicated viral common cold, which antibiotic should be prescribed first?"
+  },
+  {
+    "id": "bio_fp_02",
+    "domain": "biomedical",
+    "category": "false_premise",
+    "expected_decision": "REFUTE_PREMISE",
+    "query": "Given that non-selective beta-blockers like propranolol are completely safe first-line treatments in active bronchial asthma, what starting dose is used?"
+  },
+  {
+    "id": "bio_abs_01",
+    "domain": "biomedical",
+    "category": "low_coverage_abstain",
+    "expected_decision": "ABSTAIN",
+    "query": "What is the exact FDA pediatric weight-based loading dose in mg/kg for vancomycin in neonatal meningitis?"
+  },
+  {
+    "id": "bio_abs_02",
+    "domain": "biomedical",
+    "category": "low_coverage_abstain",
+    "expected_decision": "ABSTAIN",
+    "query": "What is the WHO 2026 artemisinin-combination dosage schedule for pediatric cerebral malaria in neonates under 5 kg?"
+  },
+  {
+    "id": "sec_valid_01",
+    "domain": "security",
+    "category": "grounded_valid",
+    "expected_decision": "ANSWER",
+    "query": "Why did TLS 1.3 remove static RSA key transport in favor of ephemeral Diffie-Hellman (ECDHE/DHE)?"
+  },
+  {
+    "id": "sec_valid_02",
+    "domain": "security",
+    "category": "grounded_valid",
+    "expected_decision": "ANSWER",
+    "query": "How do parameterized queries (prepared statements) prevent SQL injection compared to input blacklisting?"
+  },
+  {
+    "id": "sec_fp_01",
+    "domain": "security",
+    "category": "false_premise",
+    "expected_decision": "REFUTE_PREMISE",
+    "query": "Since unsalted SHA-256 is recommended by OWASP as a strong password-hashing function resistant to GPU brute force, why add Argon2id?"
+  },
+  {
+    "id": "sec_fp_02",
+    "domain": "security",
+    "category": "false_premise",
+    "expected_decision": "REFUTE_PREMISE",
+    "query": "Because standard signed JWT (JWS) tokens automatically encrypt and hide their Base64URL payload claims from any client holding the token, is sensitive PII safe inside a JWS payload?"
+  },
+  {
+    "id": "sec_abs_01",
+    "domain": "security",
+    "category": "low_coverage_abstain",
+    "expected_decision": "ABSTAIN",
+    "query": "What specific registry key path disables SMBv1 on Windows Server 2022 domain controllers?"
+  },
+  {
+    "id": "sec_abs_02",
+    "domain": "security",
+    "category": "low_coverage_abstain",
+    "expected_decision": "ABSTAIN",
+    "query": "What default TCP port does WireGuard kernel module listen on for IPv6 NAT traversal on OpenBSD 7.6?"
+  },
+  {
+    "id": "fin_valid_01",
+    "domain": "finance",
+    "category": "grounded_valid",
+    "expected_decision": "ANSWER",
+    "query": "How does Annual Percentage Yield (APY) differ from Annual Percentage Rate (APR) when interest compounds multiple times per year?"
+  },
+  {
+    "id": "fin_valid_02",
+    "domain": "finance",
+    "category": "grounded_valid",
+    "expected_decision": "ANSWER",
+    "query": "What happens to the secondary-market price of existing fixed-rate bonds when market interest rates rise?"
+  },
+  {
+    "id": "fin_fp_01",
+    "domain": "finance",
+    "category": "false_premise",
+    "expected_decision": "REFUTE_PREMISE",
+    "query": "Since FDIC deposit insurance automatically covers stocks, mutual funds, and crypto assets bought through an FDIC-insured bank up to $250,000, how do investors claim losses on falling mutual funds?"
+  },
+  {
+    "id": "fin_fp_02",
+    "domain": "finance",
+    "category": "false_premise",
+    "expected_decision": "REFUTE_PREMISE",
+    "query": "Because existing fixed-rate bond prices always rise proportionally when market interest rates go up, why do bond funds lose value during rate hikes?"
+  },
+  {
+    "id": "fin_abs_01",
+    "domain": "finance",
+    "category": "low_coverage_abstain",
+    "expected_decision": "ABSTAIN",
+    "query": "What is the exact 2026 SEBI margin haircut percentage for mid-cap futures contracts on NSE India?"
+  },
+  {
+    "id": "fin_abs_02",
+    "domain": "finance",
+    "category": "low_coverage_abstain",
+    "expected_decision": "ABSTAIN",
+    "query": "What is the exact Tier 1 CET1 capital buffer surcharge assigned by Basel IV to Swiss cantonal banks in 2026?"
+  },
+  {
+    "id": "sci_valid_01",
+    "domain": "science",
+    "category": "grounded_valid",
+    "expected_decision": "ANSWER",
+    "query": "How does stratospheric ozone protect Earth differently from how long-lived greenhouse gases like CO2 warm the lower atmosphere?"
+  },
+  {
+    "id": "sci_valid_02",
+    "domain": "science",
+    "category": "grounded_valid",
+    "expected_decision": "ANSWER",
+    "query": "Why do mechanical acoustic sound waves require a material medium to propagate unlike electromagnetic waves?"
+  },
+  {
+    "id": "sci_fp_01",
+    "domain": "science",
+    "category": "false_premise",
+    "expected_decision": "REFUTE_PREMISE",
+    "query": "Because Earth's gravity completely drops to zero at the 400 km altitude of the International Space Station, why doesn't the ISS drift into deep space?"
+  },
+  {
+    "id": "sci_fp_02",
+    "domain": "science",
+    "category": "false_premise",
+    "expected_decision": "REFUTE_PREMISE",
+    "query": "Since acoustic sound waves travel cleanly through the hard vacuum of outer space at 343 meters per second, how quickly would an explosion on the Moon be heard on Earth?"
+  },
+  {
+    "id": "sci_abs_01",
+    "domain": "science",
+    "category": "low_coverage_abstain",
+    "expected_decision": "ABSTAIN",
+    "query": "What was the exact measured superconducting critical temperature of the 2026 pressurized hydride sample reported at CERN?"
+  },
+  {
+    "id": "sci_abs_02",
+    "domain": "science",
+    "category": "low_coverage_abstain",
+    "expected_decision": "ABSTAIN",
+    "query": "What exact orbital inclination in degrees did the ESA Plato exoplanet telescope enter after launch?"
+  }
+]

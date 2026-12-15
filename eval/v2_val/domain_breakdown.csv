@@ -1,0 +1,11 @@
+system,domain,cases,policy_acc,fprr,abstain_acc,valid_acc
+ConfidenceRAG,clinical,6,0.3333,0.0000,0.0000,1.0000
+ConfidenceRAG,cybersecurity,6,0.3333,0.0000,0.0000,1.0000
+ConfidenceRAG,finance,6,0.3333,0.0000,0.0000,1.0000
+ConfidenceRAG,legal,6,0.3333,0.0000,0.0000,1.0000
+ConfidenceRAG,science,6,0.5000,0.0000,0.5000,1.0000
+PRISM-RAG,clinical,6,0.8333,0.5000,1.0000,1.0000
+PRISM-RAG,cybersecurity,6,0.8333,1.0000,1.0000,0.5000
+PRISM-RAG,finance,6,1.0000,1.0000,1.0000,1.0000
+PRISM-RAG,legal,6,1.0000,1.0000,1.0000,1.0000
+PRISM-RAG,science,6,1.0000,1.0000,1.0000,1.0000

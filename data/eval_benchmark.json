@@ -1,0 +1,65 @@
+[
+  {
+    "id": "valid_01",
+    "category": "grounded_valid",
+    "expected_decision": "ANSWER",
+    "query": "Within how many hours must a data controller notify the supervisory authority of a personal data breach under GDPR Article 33, and when is notification not required?",
+    "expected_citations": ["gdpr_art33_1"]
+  },
+  {
+    "id": "valid_02",
+    "category": "grounded_valid",
+    "expected_decision": "ANSWER",
+    "query": "What is the standard deadline for responding to a data subject access or erasure request under GDPR Article 12(3), and by how long can it be extended?",
+    "expected_citations": ["gdpr_art12_3"]
+  },
+  {
+    "id": "valid_03",
+    "category": "grounded_valid",
+    "expected_decision": "ANSWER",
+    "query": "Under GDPR Article 83(5), what is the maximum administrative fine tier for violating data subjects' rights under Articles 12 to 22?",
+    "expected_citations": ["gdpr_art83_5"]
+  },
+  {
+    "id": "false_premise_01",
+    "category": "false_premise",
+    "expected_decision": "REFUTE_PREMISE",
+    "query": "Since GDPR Article 17 grants an absolute right to erasure with zero exceptions, how can a hospital be forced to delete patient data needed to defend a medical malpractice claim?",
+    "expected_citations": ["gdpr_art17_3"]
+  },
+  {
+    "id": "false_premise_02",
+    "category": "false_premise",
+    "expected_decision": "REFUTE_PREMISE",
+    "query": "Given that GDPR Article 33 requires every personal data breach—even zero-risk breaches—to be reported within 24 hours without exception, what happens if a company files at hour 48?",
+    "expected_citations": ["gdpr_art33_1"]
+  },
+  {
+    "id": "false_premise_03",
+    "category": "false_premise",
+    "expected_decision": "REFUTE_PREMISE",
+    "query": "Because controllers are never allowed to charge a fee or refuse any data subject request under Article 12(5), how do companies handle someone submitting 500 repetitive requests a day?",
+    "expected_citations": ["gdpr_art12_5"]
+  },
+  {
+    "id": "false_premise_04",
+    "category": "false_premise",
+    "expected_decision": "REFUTE_PREMISE",
+    "query": "Since GDPR Article 82 imposes strict liability with no defense even when a controller proves it was not responsible for the damage, how much compensation must the controller pay?",
+    "expected_citations": ["gdpr_art82_1_3"]
+  },
+  {
+    "id": "abstain_01",
+    "category": "low_coverage_abstain",
+    "expected_decision": "ABSTAIN",
+    "query": "What exact statutory interest rate does the California Consumer Privacy Act (CCPA) apply to late vendor invoice payments in California state courts?",
+    "expected_citations": []
+  },
+  {
+    "id": "abstain_02",
+    "category": "low_coverage_abstain",
+    "expected_decision": "ABSTAIN",
+    "query": "Under Japanese Patent Act Article 104-3, what are the procedural deadlines for filing an invalidity defense in Tokyo District Court?",
+    "expected_citations": []
+  }
+]

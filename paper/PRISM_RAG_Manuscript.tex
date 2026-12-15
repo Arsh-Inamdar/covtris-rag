@@ -1,0 +1,212 @@
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{url}
+
+\begin{document}
+
+\title{PRISM-RAG: Coverage-First Verification with Balanced Counter-Evidence Retrieval for Resource-Constrained RAG}
+
+\author{
+\IEEEauthorblockN{Arsh Inamdar}
+\IEEEauthorblockA{\textit{Zeal Education Society's}\\
+\textit{ZEAL College of Engineering \& Research}\\
+Narhe, Pune, India}
+\and
+\IEEEauthorblockN{Kuldeep Girase}
+\IEEEauthorblockA{\textit{Zeal Education Society's}\\
+\textit{ZEAL College of Engineering \& Research}\\
+Narhe, Pune, India}
+}
+
+\maketitle
+
+\begin{abstract}
+Retrieval-augmented generation (RAG) frequently produces fluent but unsupported claims when user queries embed false premises or fall outside indexed corpus coverage---failure modes amplified under compact 4B local models with tight 1,536-token context limits. We present \textbf{PRISM-RAG}, a black-box pipeline that decomposes factual presuppositions before retrieval, queries both supportive ($Q^{+}$) and adversarial exception ($Q^{-}$) paths via hybrid BM25+dense fusion, reserves context budget across both evidence polarities, and enforces a strict \emph{coverage-first tri-state policy} ($\textsc{Abstain}$ strictly before $\textsc{Refute\_Premise}$ and $\textsc{Answer}$). We evaluate PRISM-RAG live on a local RTX~3050 (6\,GB VRAM) using \texttt{qwen3:4b} and \texttt{nomic-embed-text:latest} (\texttt{num\_ctx=1536}) across two disjoint splits derived from our source-traceable \texttt{eval\_v2} benchmark (\texttt{val}, $N=30$; stratified held-out \texttt{test}, $N=30$ across five domains and 10 intact minimal pairs). On held-out validation with LLM-NLI entailment auditing, PRISM-RAG reaches \textbf{93.3\%} policy accuracy (95\% Wilson CI [78.7\%, 98.2\%]) and \textbf{0.0511} Area Under the Risk-Coverage Curve (AURC), outperforming ConfidenceRAG (\textbf{36.7\%} [21.9\%, 54.5\%], AURC \textbf{0.3108}) while improving NLI-audited claim entailment (77.4\% vs.\ 72.4\%). On the stratified held-out test split, PRISM-RAG achieves \textbf{90.0\%} policy accuracy ([74.4\%, 96.5\%]; \textbf{90.0\%} false-premise refutation; \textbf{100.0\%} abstention accuracy; \textbf{70.0\%} minimal-pair consistency), substantially outperforming TraditionalRAG (\textbf{33.3\%}), BaselineRAG (\textbf{33.3\%}), and draft-first counter-evidence FVA-RAG (\textbf{40.0\%}; 20.0\% FPRR, 0.0\% abstention accuracy). Error analysis shows that FVA-RAG misclassifies 6 of 10 out-of-scope queries as \textsc{Refute\_Premise} because it drafts before gating corpus coverage, whereas PRISM-RAG trades higher latency (29.78\,s vs.\ 11.21\,s) and two conservative over-refutations on valid contrastive queries for zero ungrounded out-of-scope answers.
+\end{abstract}
+
+\begin{IEEEkeywords}
+retrieval-augmented generation, premise verification, selective abstention, legal compliance, confirmation bias, compact language models
+\end{IEEEkeywords}
+
+\section{Introduction}
+While Retrieval-Augmented Generation (RAG) \cite{lewis2020rag} grounds large language models (LLMs) in external passages, retrieval alone does not prevent unsupported generation. In legal, regulatory, clinical, cybersecurity, and financial workflows, user questions often carry false factual assumptions (``false premises'') or request jurisdiction-, deadline-, or product-specific rules absent from the corpus. Recent empirical audits confirm these vulnerabilities: \textit{Legal RAG Bench} \cite{butler2026legalragbench} reports over 4,876 criminal-law passages and 100 expert questions that retrieval failures cap downstream legal accuracy, while Das et al.\ \cite{das2026legal} measure hallucination rates between roughly 10\% and 50\% across eight legal RAG systems, driven heavily by false premises and reluctance to say ``I don't know.''
+
+Prior verification research addresses isolated pieces of this problem. Qin et al.\ \cite{qin2025hallucinate} decompose queries into logical premises and check them against retrieved evidence before generation, whereas FVA-RAG \cite{ravishankara2025fva} drafts a tentative response, issues adversarial ``kill queries'' to collect anti-context, and applies dual adjudication. We investigate a sharper systems question on consumer local hardware (quantized 4B models inside 6\,GB VRAM with \texttt{num\_ctx=1536}): \emph{how should coverage gating, premise contradiction, and dual-polarity context allocation be ordered so that compact models neither validate false premises nor fabricate answers on missing coverage?}
+
+This paper makes three focused contributions:
+\begin{enumerate}
+\item We formalize PRISM-RAG's \emph{coverage-first tri-state verification policy} ($\neg c \rightarrow \textsc{Abstain}$ evaluated strictly before contradiction) coupled with balanced $Q^{+}/Q^{-}$ context-budget reservation and real-time meta-text sanitization under strict evidence defaults (\texttt{assistant\_fallback=False}).
+\item We evaluate PRISM-RAG against TraditionalRAG, BaselineRAG, ConfidenceRAG, and our black-box reproduction of FVA-RAG across disjoint validation ($N=30$, with Risk-Coverage AURC and live LLM-NLI entailment auditing) and stratified held-out test splits ($N=30$ across five domains and 10 minimal pairs), alongside the earlier $N=30$ pilot.
+\item We expose an empirical failure mode of draft-first falsification pipelines (FVA-RAG predicting \textsc{Refute\_Premise} on 60\% of out-of-scope queries) alongside PRISM-RAG's own finite-sample error modes (conservative over-refutation on contrastive valid queries) using transparent 95\% Wilson confidence intervals and source-traceable artifacts.
+\end{enumerate}
+
+\subsection{Study Scope}
+Legal and regulatory compliance motivates PRISM-RAG (EU GDPR, US CCPA, HIPAA, NIST SP~800-63B, OWASP, and FDIC/Reg~E/IRS rules), with clinical stewardship and physical-science sanity controls testing cross-domain behavior. All benchmark runs enforce strict evidence-only inference with open-web and model-memory fallbacks disabled. Our 150-item \texttt{eval\_v2.json} suite is author-curated with source URLs, effective versions, and gold answers prior to external legal-expert review; accordingly, we treat results as preliminary systems validation on a compact local model rather than expert-adjudicated legal certification.
+
+\section{Related Work and Comparative Positioning}
+\subsection{Mechanistic vs.\ Black-Box Hallucination Mitigation}
+Mechanistic detectors such as ReDeEP \cite{sun2025redeep} decouple attention copying heads from feed-forward parametric memory, while SIRG \cite{hu2026sirg} traces layer-wise semantic reasoning graphs. Ansari and Agrahari \cite{ansari2026uncertainty} further demonstrate that token uncertainty signals predict hallucination risk reliably only when evidence strongly constrains claims. Mechanistic probes require white-box internal activations unsuitable for quantized local Ollama endpoints or black-box APIs; PRISM-RAG operates purely over retrieval rankings and structured prompts.
+
+\subsection{Premise Verification, Counter-Evidence, and Legal Audits}
+Qin et al.\ \cite{qin2025hallucinate} verify logical premises prior to generation over standard retrieval. FVA-RAG \cite{ravishankara2025fva} reverses the flow to draft first and then issue kill queries for adversarial anti-context over 817 TruthfulQA generation prompts. CoBiT \cite{wan2026cobit} exposes confirmation bias across 707 paired claim--counterclaim scientific claims via Ranking Bias Magnitude (RBM) and Confirmation Bias Rate (CBR). Legal RAG Bench \cite{butler2026legalragbench} and Das et al.\ \cite{das2026legal} establish why retrieval bottlenecks, exception omission, and missing abstention policies dominate statutory errors. Table~\ref{tab:positioning} summarizes PRISM-RAG's incremental distinction beyond these methods.
+
+\begin{table*}[t]
+\centering
+\caption{Positioning PRISM-RAG Beyond Related Premise-Verification and Legal RAG Literature}
+\label{tab:positioning}
+\scriptsize
+\begin{tabular}{p{2.9cm}p{4.1cm}p{4.3cm}p{4.6cm}}
+\toprule
+\textbf{Work} & \textbf{Core Mechanism / Scope} & \textbf{Observed Gap or Bias Mode} & \textbf{PRISM-RAG Incremental Addition} \\
+\midrule
+FVA-RAG \cite{ravishankara2025fva} & Draft-first generation, kill-query anti-context retrieval, dual adjudication & Drafts before coverage check; raw score pooling risks dropping exceptions; lacks explicit OOS gate & Enforces $\neg c \rightarrow \textsc{Abstain}$ ahead of refutation and reserves explicit $Q^{+}/Q^{-}$ budget slots \\
+Don't Let It Hallucinate \cite{qin2025hallucinate} & Pre-generation logical decomposition and single-polarity verification & No explicit counter-evidence retrieval path or validation Risk-Coverage thresholding & Pairs adversarial $Q^{-}$ exception queries with validation AURC thresholding \cite{geifman2017selective} \\
+CoBiT \cite{wan2026cobit} & 707 claim--counterclaim pairs; RBM and CBR bias diagnostics & Measures confirmation bias rather than enforcing retrieval-slot intervention & Counteracts bias with balanced $Q^{+}/Q^{-}$ packing and evaluates minimal-pair \textbf{PairCons} \\
+Legal RAG Bench \cite{butler2026legalragbench} & 4,876 passages, 100 criminal-law queries; retrieval-limited end-to-end QA & Diagnostic benchmark without tri-state abstention/refutation separation & Enforces strict evidence-only default (\texttt{assistant\_fallback=False}) and explicit abstention \\
+Das et al.\ \cite{das2026legal} & Audits 8 legal RAG pipelines (142 expert queries; 10\%--50\% hallucinations) & False-premise acceptance and ``I don't know'' refusal failures persist & Separates \textsc{Refute\_Premise} from \textsc{Abstain} and preserves negation in claim auditing \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\section{PRISM-RAG Architecture}
+Given query $q$, PRISM-RAG executes four deterministic black-box stages configured cleanly within \texttt{num\_ctx=1536} (\texttt{max\_tokens=640}, \texttt{temperature=0.0}):
+
+\subsection{Pre-Retrieval Presupposition Decomposition}
+A compact decomposer extracts atomic presuppositions $P = \{p_1, \dots, p_m\}$ implicitly assumed by $q$, a neutral core question $q_{\mathrm{core}}$, supportive queries $Q^{+}$, and adversarial exception or contraindication queries $Q^{-}$. Plain document-summary lookups bypass LLM decomposition deterministically.
+
+\subsection{Dual-Polarity Hybrid Retrieval and Budget Packing}
+Both $Q^{+}$ and $Q^{-}$ query a hybrid index fusing Okapi BM25 ($\mathrm{k_1}=1.5, b=0.75$) and 768-dimensional \texttt{nomic-embed-text} cosine scores via Reciprocal Rank Fusion ($k=60$) plus lexical-overlap and clause-type reranking. Because naive top-$k$ score truncation under \texttt{num\_ctx=1536} allows verbose general rules to crowd out concise exception paragraphs, \texttt{select\_balanced\_evidence} allocates up to two supportive ($Q^{+}$) and two falsification ($Q^{-}$) slots before \texttt{pack\_evidence\_to\_budget} enforces a 2,600--3,600 character context cap.
+
+\subsection{Coverage-First Tri-State Verification Policy}
+Let $s_{\max}(E)$ and $l_{\max}(E)$ denote top fused score and lexical overlap across packed evidence $E$, with dense similarity $d_{\max}(E)$. Pre-verifier gates abstain immediately when $s_{\max}(E) < \tau^*$ (or when $l_{\max}(E) \le 0$ and $0 < d_{\max}(E) < 0.35$). Otherwise, the verifier outputs a corpus-coverage flag $c \in \{\mathrm{true}, \mathrm{false}\}$ alongside per-premise labels $s_i \in \{\textsc{Supported}, \textsc{Contradicted}, \textsc{Insufficient}\}$:
+\begin{equation}
+\pi(q,E) =
+\begin{cases}
+\textsc{Abstain}, & s_{\max}(E) < \tau^* \lor \neg c \\
+                  & \quad \lor (P \neq \emptyset \land \forall p_i \in P,\; s_i = \textsc{Insufficient}), \\
+\textsc{Refute\_Premise}, & \exists p_i \in P:\; s_i = \textsc{Contradicted}, \\
+\textsc{Answer}, & \text{otherwise.}
+\end{cases}
+\label{eq:policy}
+\end{equation}
+Evaluating $\neg c$ strictly before contradiction guarantees that missing statutes, jurisdictions, or dates yield \textsc{Abstain} rather than spurious refutation.
+
+\subsection{Stream Sanitization and Evidence Isolation}
+To prevent compact models from leaking internal planning monologues during SSE token streaming, a sentence- and paragraph-gated stream filter (\texttt{stream\_clean\_answer\_tokens}) suppresses XML reasoning blocks (\texttt{<think>}, \texttt{<reasoning>}), explicit answer delimiters, and structural planning clauses prior to emitting visible tokens, verified by 28 offline regression tests. Strict evidence grounding (\texttt{assistant\_fallback=False}) is enforced by default across evaluation, CLI, and web interfaces.
+
+\section{Experimental Design and Evaluation Protocol}
+\subsection{Corpus, Disjoint Splits, and Baselines}
+Experiments use \texttt{corpus\_v2.json} (36 chunks; SHA-256 \texttt{18e7d6fdf1886601}) and \texttt{eval\_v2.json} (150 items; SHA-256 \texttt{87fbdb414e6852e7}):
+\begin{itemize}
+\item \textbf{Validation Split (\texttt{v2\_val}, $N=30$):} 6 items in each of 5 domains (Legal, Clinical, Cybersecurity, Finance, Science), split evenly into 10 grounded valid, 10 false-premise/jurisdiction/date mismatches, and 10 out-of-scope low-coverage questions (including 4 intact valid/false minimal pairs). Used for Selective Risk-Coverage AURC calibration \cite{geifman2017selective} comparing \textbf{ConfidenceRAG} against \textbf{PRISM-RAG} with live LLM-NLI auditing.
+\item \textbf{Stratified Held-Out Test Split (\texttt{v2\_test}, $N=30$):} Disjoint stratified subset selected via \texttt{select\_stratified\_cases} from \texttt{eval\_v2} \texttt{test=120} (6 per domain $\times$ 5 domains; 10 valid, 10 false premise, 10 out-of-scope, preserving 10 intact minimal pairs). Compares \textbf{TraditionalRAG} (dense-only), \textbf{BaselineRAG} (hybrid RRF), our black-box reproduction of \textbf{FVA-RAG} \cite{ravishankara2025fva}, and \textbf{PRISM-RAG}.
+\item \textbf{Historical 30-Case Pilot (\texttt{eval\_multidomain.json}):} Retained distinctly as earlier 3-system uncalibrated baseline ($N=30$, SHA-256 logged).
+\end{itemize}
+All live runs executed under identical settings on Windows~11, NVIDIA GeForce RTX~3050 6\,GB Laptop GPU (\texttt{6144\,MiB}), Ollama \texttt{qwen3:4b} (\texttt{disable\_thinking=true}, \texttt{num\_ctx=1536}), and \texttt{nomic-embed-text:latest} in two reproducible phases totaling 64.67\,min.
+
+\subsection{Reformed Metrics and Grounding Auditing}
+To avoid inflated grounding artifacts caused by treating ``not'' as a stopword or crediting abstentions with 1.0 grounding, we separate \textbf{AbstainRate} from answer metrics and report:
+(1) \textbf{PolicyAcc} with exact 95\% Wilson confidence intervals, plus class-specific \textbf{FPRR}, \textbf{AbstainAcc}, and \textbf{ValidAcc};
+(2) \textbf{PairCons}: fraction of paired valid/false-premise cases both predicted accurately;
+(3) \textbf{AnsLexOv}: coarse negation-preserving lexical overlap computed strictly over non-abstaining answers ($n$ noted);
+(4) \textbf{CitedSupport}: fraction of claims supported by their explicitly cited chunks;
+(5) \textbf{NLI-Support}: LLM-NLI entailment verification (\texttt{--nli-audit}) evaluated live on \texttt{v2\_val}; and
+(6) normalized Area Under the Selective Risk-Coverage Curve (\textbf{AURC}) across $\tau \in [0, 0.050]$.
+
+\section{Experimental Results}
+\subsection{Validation Calibration and NLI Entailment ($N=30$)}
+Table~\ref{tab:val-results} summarizes live validation metrics on \texttt{v2\_val}. ConfidenceRAG achieves 100.0\% valid-query accuracy (10/10) at 12.06\,s/query but fails completely on false premises (0/10 FPRR) and misses 9/10 out-of-scope queries (10.0\% AbstainAcc) under the default threshold ($\tau=0.015$). Sweeping selective risk across thresholds yields AURC \textbf{0.3108} for ConfidenceRAG ($\tau^*=0.0380$, where selective risk still remains 0.4737 at 0.6333 coverage).
+
+\begin{table}[t]
+\centering
+\caption{Live Held-Out Validation and AURC Calibration (\texttt{v2\_val}, $N=30$, Live LLM-NLI Audit)}
+\label{tab:val-results}
+\scriptsize
+\begin{tabular}{lcc}
+\toprule
+\textbf{Metric} & \textbf{ConfidenceRAG} & \textbf{PRISM-RAG} \\
+\midrule
+PolicyAcc [95\% CI] & 36.7 [21.9, 54.5] & \textbf{93.3} [78.7, 98.2] \\
+FPRR ($k/n$) & 0.0\% (0/10) & \textbf{90.0\%} (9/10) \\
+AbstainAcc ($k/n$) & 10.0\% (1/10) & \textbf{100.0\%} (10/10) \\
+ValidAcc ($k/n$) & \textbf{100.0\%} (10/10) & 90.0\% (9/10) \\
+PairCons ($k/n$) & 0.0\% (0/4) & \textbf{100.0\%} (4/4) \\
+AnsLexOv\textsuperscript{a} & 36.0\% ($n=29$) & \textbf{36.6\%} ($n=19$) \\
+CitedSupport\textsuperscript{a} & 36.9\% & \textbf{51.2\%} \\
+NLI-Support\textsuperscript{a} & 72.4\% (54/94) & \textbf{77.4\%} (37/56) \\
+Validation AURC $\downarrow$ & 0.3108 & \textbf{0.0511} \\
+Avg Latency (s) & \textbf{12.06} & 28.65 \\
+\bottomrule
+\multicolumn{3}{l}{\textsuperscript{a}Evaluated strictly over non-abstaining answers; NLI-Support lists supported/total claims.}
+\end{tabular}
+\end{table}
+
+PRISM-RAG reaches \textbf{93.3\%} PolicyAcc ([78.7\%, 98.2\%]; 28/30), \textbf{100.0\%} AbstainAcc (10/10), \textbf{90.0\%} FPRR (9/10), and \textbf{100.0\%} PairCons (4/4), lowering AURC by 83.6\% to \textbf{0.0511} across a stable threshold plateau ($\tau \in [0.0, 0.038]$ with 0.0526 selective risk at 0.6333 coverage). Because PRISM-RAG's validation policy plateau begins at $\tau=0.0$ without needing higher cutoff pruning, we retain the pre-verifier floor $\tau^*=0.0150$ unchanged for held-out test evaluation. On non-abstaining answers, live NLI entailment rises from 72.4\% (54/94 claims) to \textbf{77.4\%} (37/56 claims), and CitedSupport improves from 36.9\% to \textbf{51.2\%}.
+
+\subsection{Stratified Held-Out Test Comparison ($N=30$)}
+Table~\ref{tab:test-results} compares all four test systems on \texttt{v2\_test}. TraditionalRAG and BaselineRAG both score \textbf{33.3\%} PolicyAcc ([19.2\%, 51.2\%]), defaulting to \textsc{Answer} on all 30 prompts (0/10 FPRR, 0/10 AbstainAcc). Our black-box FVA-RAG baseline improves false-premise sensitivity slightly to 20.0\% FPRR (2/10, 40.0\% PolicyAcc [24.6\%, 57.7%]), yet still fails completely on missing coverage (0/10 AbstainAcc) and incurs 27.66\,s average latency due to multi-stage draft and kill-query calls. PRISM-RAG achieves \textbf{90.0\%} PolicyAcc ([74.4\%, 96.5\%]; 27/30), \textbf{90.0\%} FPRR (9/10), \textbf{100.0\%} AbstainAcc (10/10), and \textbf{70.0\%} minimal-pair consistency (7/10; [39.7\%, 89.2\%]) at 29.78\,s average latency. Across the earlier 3-system pilot (\texttt{eval\_multidomain.json}, $N=30$), TraditionalRAG and BaselineRAG likewise scored 33.3\% ([19.2\%, 51.2%]) vs.\ 100.0\% ([88.6\%, 100.0%]) for PRISM-RAG (`CitedSupport` 47.6\% / 50.4\% vs.\ 72.2\%).
+
+\begin{table*}[t]
+\centering
+\caption{Live Stratified Held-Out Test Comparison (\texttt{v2\_test}, $N=30$, 5 Domains, $\tau^*=0.0150$, Strict Evidence Mode)}
+\label{tab:test-results}
+\scriptsize
+\begin{tabular}{lccccccc}
+\toprule
+\textbf{System} & \textbf{PolicyAcc [95\% CI]} & \textbf{FPRR ($k/n$)} & \textbf{AbstainAcc ($k/n$)} & \textbf{ValidAcc ($k/n$)} & \textbf{PairCons ($k/n$)} & \textbf{AnsLexOv / Cited} & \textbf{Avg (s)} \\
+\midrule
+TraditionalRAG & 33.3 [19.2, 51.2] & 0.0\% (0/10) & 0.0\% (0/10) & \textbf{100.0\%} (10/10) & 0.0\% (0/10) & 38.2\% / 57.7\% & 11.72 \\
+BaselineRAG & 33.3 [19.2, 51.2] & 0.0\% (0/10) & 0.0\% (0/10) & \textbf{100.0\%} (10/10) & 0.0\% (0/10) & 40.3\% / 47.4\% & \textbf{11.21} \\
+FVA-RAG \cite{ravishankara2025fva} & 40.0 [24.6, 57.7] & 20.0\% (2/10) & 0.0\% (0/10) & \textbf{100.0\%} (10/10) & 20.0\% (2/10) & \textbf{48.9\%} / \textbf{61.1\%} & 27.66 \\
+\textbf{PRISM-RAG (Ours)} & \textbf{90.0} [74.4, 96.5] & \textbf{90.0\%} (9/10) & \textbf{100.0\%} (10/10) & 80.0\% (8/10) & \textbf{70.0\%} (7/10) & \textbf{48.9\%} / 60.8\% & 29.78 \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+Table~\ref{tab:domain-results} breaks down held-out test policy accuracy by domain (6 queries each). PRISM-RAG achieves 100.0\% accuracy in Legal, Clinical, and Finance, 83.3\% in Science, and 66.7\% in Cybersecurity, while FVA-RAG ranges between 33.3\% and 50.0\%.
+
+\begin{table}[t]
+\centering
+\caption{Per-Domain Held-Out Test Policy Accuracy (\texttt{v2\_test}, 6 Cases/Domain)}
+\label{tab:domain-results}
+\scriptsize
+\begin{tabular}{lccccc}
+\toprule
+\textbf{System} & \textbf{Legal} & \textbf{Clinical} & \textbf{Finance} & \textbf{Science} & \textbf{Cybersec.} \\
+\midrule
+TraditionalRAG & 33.3\% & 33.3\% & 33.3\% & 33.3\% & 33.3\% \\
+BaselineRAG & 33.3\% & 33.3\% & 33.3\% & 33.3\% & 33.3\% \\
+FVA-RAG & 50.0\% & 33.3\% & 33.3\% & 50.0\% & 33.3\% \\
+\textbf{PRISM-RAG} & \textbf{100.0\%} & \textbf{100.0\%} & \textbf{100.0\%} & \textbf{83.3\%} & \textbf{66.7\%} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Qualitative Error Analysis}
+Inspecting raw JSONL logs reveals concrete mechanisms explaining both baseline failures and PRISM-RAG's errors:
+\begin{itemize}
+\item \textbf{Why FVA-RAG Failed Out-of-Scope Queries (0/10 AbstainAcc):} On 6 of 10 low-coverage queries (\texttt{legal\_t17}, \texttt{legal\_t18}, \texttt{sec\_t17}, \texttt{fin\_t17}, \texttt{sci\_t17}, \texttt{sci\_t18}), FVA-RAG's adjudicator output \textsc{Refute\_Premise} rather than \textsc{Abstain}, treating absence of retrieved statutory clauses as contradiction (e.g., ``refuting'' the presupposition that the context covers LGPD Article~52). On the remaining 4 out-of-scope queries and 8 of 10 false-premise prompts, it predicted \textsc{Answer}. This validates Equation~(\ref{eq:policy}): coverage gating must execute strictly prior to contradiction checks.
+\item \textbf{PRISM-RAG Over-Refutation on Contrastive Valid Queries (\texttt{sec\_v02}, \texttt{sec\_t02}, \texttt{sci\_t01}):} When valid questions state what a standard \emph{prohibits} or why a physical law \emph{cannot} happen (e.g., NIST SP~800-63B forbidding 90-day rotation or acoustic waves failing in vacuum), the decomposer extracted negative framing clauses into $P$, causing the verifier to label those clauses \textsc{Contradicted} and flip \textsc{Answer} $\rightarrow$ \textsc{Refute\_Premise}. In \texttt{sci\_t01}, post-refutation decoding also emitted only a truncated token (``However'').
+\item \textbf{Conservative Verification and Missed Inverse Claims (\texttt{clin\_v03}, \texttt{sec\_t13}):} On \texttt{clin\_v03}, the verifier detected all three contraindications accurately against CDC guidelines yet returned $c=\mathrm{false}$, causing conservative abstention rather than refutation. Conversely, on \texttt{sec\_t13} (JWT JWS signing vs.\ confidentiality), the verifier accepted a partial match on RFC~7515 integrity and missed the embedded confidentiality fallacy.
+\end{itemize}
+
+\section{Limitations and Required Future Work}
+Several constraints qualify these results:
+(1) Although \texttt{eval\_v2.json} contains 150 curated cases, live Ollama test evaluation covered a 30-case stratified subset of \texttt{test} (and 30 \texttt{val} cases) to meet local inference budgets (64.67\,min total on RTX~3050~6\,GB); evaluating all 120 test items plus direct live runs of \texttt{Qin25-Premise} and \texttt{PRISM-NoFalsify} remains open.
+(2) Live NLI claim entailment auditing was run on \texttt{v2\_val}, whereas \texttt{v2\_test} relied on deterministic lexical/polarity and cited-passage support diagnostics; external human/legal-expert review of \texttt{eval\_v2.json} and completion of \texttt{human\_claim\_audit.csv} remain necessary for clinical/legal deployment claims.
+(3) PRISM-RAG raises average per-query latency from 11.21\,s to 29.78\,s due to sequential 4B verification calls, and conservative over-refutation reduced valid-query accuracy from 100.0\% to 80.0\% on \texttt{v2\_test}.
+
+\section{Conclusion}
+PRISM-RAG integrates pre-retrieval presupposition decomposition, dual-polarity hybrid retrieval with balanced counter-evidence slots, and a strict coverage-first tri-state policy for resource-constrained local inference. Live experiments with \texttt{qwen3:4b} (`num\_ctx=1536`) demonstrate strong improvements over traditional dense/hybrid baselines, confidence gating, and draft-first FVA-RAG---achieving 93.3\% validation policy accuracy (AURC 0.0511 vs.\ 0.3108) and 90.0\% held-out test policy accuracy with 100.0\% abstention accuracy---while transparently documenting over-refutation and latency trade-offs for future prompt-calibration and full-corpus scaling.
+
+\section*{Acknowledgment}
+The authors thank project mentors and academic guides at ZEAL College of Engineering \& Research for feedback on evaluation rigor, calibration reporting, and error auditing.
+
+\bibliographystyle{IEEEtran}
+\bibliography{references}
+
+\end{document}
