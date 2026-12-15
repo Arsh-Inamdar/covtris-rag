@@ -1713,8 +1713,11 @@ class TestPRISMRAG(unittest.TestCase):
                 self.assertIn("toggleTheme", ui_html)
                 self.assertIn("formatExternalToggle", ui_html)
                 self.assertIn("searchSimilarQueries", ui_html)
+                self.assertIn("checkServerHeartbeat", ui_html)
+                self.assertIn("/api/query", ui_html)
+                self.assertEqual(fallback_keywords("WHAT IS THE DEFINATION OF WWW"), "WWW")
 
-                # Stream two turns into the same conversation_id
+                # Stream sequential turns cleanly (verifying HTTP/1.1 Connection: close SSE framing)
                 conv_id = "conv_persist_01"
                 for qtxt in (
                     "Within how many hours must GDPR Article 33 breaches be reported?",
@@ -1732,7 +1735,10 @@ class TestPRISMRAG(unittest.TestCase):
                         }),
                         headers={"Content-Type": "application/json"},
                     )
-                    sbody = c.getresponse().read().decode("utf-8")
+                    sresp = c.getresponse()
+                    self.assertEqual(sresp.status, 200)
+                    self.assertEqual(sresp.getheader("Connection"), "close")
+                    sbody = sresp.read().decode("utf-8")
                     c.close()
                     self.assertIn('"type": "format_report"', sbody)
                     self.assertIn('"type": "db_persisted"', sbody)

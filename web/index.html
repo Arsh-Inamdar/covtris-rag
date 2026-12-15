@@ -1760,9 +1760,59 @@
           stageStatus.textContent = "Stopped";
           if (!rawStreamed) answerBox.textContent = "Stopped by user.";
         } else {
-          stageStatus.textContent = "Failed: " + err.message;
-          answerBox.classList.add("error-text");
-          answerBox.textContent = "Request failed: " + err.message;
+          // If SSE stream dropped or failed to connect, probe /api/health and recover via /api/query if backend is live
+          let recovered = false;
+          try {
+            const hRes = await fetch("/api/health", { cache: "no-store" });
+            if (hRes.ok) {
+              stageStatus.textContent = "Stream interrupted; completing via synchronous fallback...";
+              const qRes = await fetch("/api/query", {
+                method: "POST",
+                headers: { "Content-Type": "application/json", "X-Session-Id": sessionId },
+                body: JSON.stringify({
+                  query,
+                  conversation_id: currentConversationId,
+                  system: sysChoice,
+                  web_fallback: webFallback,
+                  enrich_pdf_with_web: enrichPdf,
+                  assistant_fallback: universalMode,
+                  format_check_external: formatExternal,
+                  model,
+                  session_id: sessionId
+                })
+              });
+              const qData = await qRes.json();
+              if (!qRes.ok) throw new Error(qData.error || `HTTP ${qRes.status}`);
+              if (qData.conversation_id) currentConversationId = qData.conversation_id;
+              rec.rawAnswer = qData.answer || "";
+              answerBox.classList.remove("error-text");
+              answerBox.innerHTML = renderFormattedAnswer(rec.rawAnswer);
+              if (qData.format_report) {
+                rec.formatHtml = buildFormatReportHtml(qData.format_report);
+                if (selectedTurnId === turnId) document.getElementById("formatSummaryBox").innerHTML = rec.formatHtml;
+              }
+              const cls = qData.decision === "ANSWER" ? "ok" : (qData.decision === "REFUTE_PREMISE" ? "refute" : "abstain");
+              const decLabel = qData.decision === "ANSWER" ? "Verified" : (qData.decision === "REFUTE_PREMISE" ? "Premise Refuted" : "Insufficient Evidence");
+              const fmtTxt = qData.format_report && qData.format_report.score !== undefined
+                ? ` · Format ${Math.round(qData.format_report.score * 100)}%` : "";
+              stageStatus.innerHTML = `<span class="status-tag ${cls}">${decLabel}</span> · ${escapeHtml(qData.source_label || qData.source_tier)} · ${(qData.latency_ms / 1000).toFixed(2)}s${fmtTxt}`;
+              refreshHealthAndDocs();
+              recovered = true;
+            }
+          } catch (_) {}
+
+          if (!recovered) {
+            const dot = document.getElementById("statusDot");
+            const ht = document.getElementById("healthText");
+            if (dot) dot.className = "dot err";
+            if (ht) ht.textContent = "Server Offline";
+            const origin = window.location.origin;
+            stageStatus.textContent = "Server disconnected";
+            answerBox.classList.add("error-text");
+            answerBox.textContent =
+              `Cannot reach COVTRIS-RAG backend at ${origin} (${err.message}). ` +
+              `Make sure your terminal server is running (\`.\\.venv\\Scripts\\python.exe run.py\`) and open http://127.0.0.1:8000.`;
+          }
         }
       } finally {
         isStreaming = false;
@@ -1773,7 +1823,30 @@
       }
     }
 
+    async function checkServerHeartbeat() {
+      try {
+        const res = await fetch("/api/health?session_id=" + encodeURIComponent(sessionId), { cache: "no-store" });
+        const data = await res.json();
+        const dot = document.getElementById("statusDot");
+        const ht = document.getElementById("healthText");
+        if (data.ollama_reachable) {
+          dot.className = "dot ok";
+          ht.textContent = `${data.mode.toUpperCase()} Online`;
+        } else {
+          dot.className = "dot err";
+          ht.textContent = "LLM Offline";
+        }
+      } catch (e) {
+        const dot = document.getElementById("statusDot");
+        const ht = document.getElementById("healthText");
+        if (dot) dot.className = "dot err";
+        if (ht) ht.textContent = "Server Offline";
+      }
+    }
+
     refreshHealthAndDocs();
+    setInterval(checkServerHeartbeat, 12000);
+    window.addEventListener("focus", checkServerHeartbeat);
   </script>
 </body>
 </html>

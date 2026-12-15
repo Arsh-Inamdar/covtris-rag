@@ -512,9 +512,11 @@ def make_handler(state: AppState):
                         self._send_json({"error": "Empty query"}, status=400)
                         return
 
+                    self.close_connection = True
                     self.send_response(HTTPStatus.OK)
                     self.send_header("Content-Type", "text/event-stream; charset=utf-8")
                     self.send_header("Cache-Control", "no-cache")
+                    self.send_header("X-Accel-Buffering", "no")
                     self.send_header("Connection", "close")
                     self.end_headers()
 
@@ -627,7 +629,7 @@ def make_handler(state: AppState):
                             self.wfile.flush()
                     finally:
                         stop_flag.set()
-                except BrokenPipeError:
+                except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
                     pass
                 except Exception as exc:
                     err_line = f"data: {json.dumps({'type': 'error', 'message': str(exc)})}\n\n".encode("utf-8")

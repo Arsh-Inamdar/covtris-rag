@@ -14,7 +14,7 @@ FILLER_WORDS = {
     "do", "does", "did", "can", "could", "would", "should", "the", "a", "an",
     "in", "on", "at", "to", "for", "of", "and", "or", "with", "about", "tell",
     "me", "explain", "give", "please", "latest", "someone", "anyone", "person",
-    "identity", "information", "details",
+    "identity", "information", "details", "definition", "defination", "define", "meaning", "mean", "means",
 }
 
 

@@ -39,7 +39,7 @@ NON_DOMAIN_EXTS = {".pdf", ".txt", ".md", ".json", ".csv", ".py", ".exe", ".docx
 WEB_QUERY_NOISE_WORDS = {
     "who", "what", "when", "where", "why", "how", "which", "does", "was", "were", "is", "are",
     "exact", "specific", "actual", "current", "currently", "apply", "applies", "many", "much",
-    "please", "write", "word", "words",
+    "please", "write", "word", "words", "definition", "defination", "define", "meaning", "mean", "means", "stands", "stand",
     "domain", "registered", "registration", "website", "site", "info", "information", "details",
     "find", "check", "tell", "give", "about", "explain", "date", "owner", "registrar",
 }
