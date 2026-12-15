@@ -71,7 +71,7 @@
 
     /* Left Minimal Sidebar */
     .sidebar {
-      width: 272px;
+      width: 256px;
       flex-shrink: 0;
       background: var(--bg-sidebar);
       border-right: 1px solid var(--border);
@@ -291,28 +291,32 @@
     }
 
     .topbar {
-      height: 56px;
+      min-height: 54px;
+      height: auto;
       flex-shrink: 0;
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 12px;
-      padding: 0 18px;
+      flex-wrap: wrap;
+      gap: 8px 12px;
+      padding: 8px 16px;
       border-bottom: 1px solid var(--border);
     }
 
     .topbar-left {
       display: flex;
       align-items: center;
-      gap: 10px;
+      gap: 8px;
       min-width: 0;
+      flex-shrink: 0;
     }
 
     .app-title {
-      font-size: 1.02rem;
+      font-size: 1rem;
       font-weight: 600;
       color: var(--text-primary);
       letter-spacing: -0.01em;
+      white-space: nowrap;
     }
 
     .model-select {
@@ -342,13 +346,15 @@
       display: inline-flex;
       align-items: center;
       gap: 6px;
-      padding: 5px 11px;
+      padding: 5px 10px;
       border-radius: 999px;
       border: 1px solid var(--border);
-      font-size: 0.83rem;
+      font-size: 0.82rem;
       color: var(--text-secondary);
       background: transparent;
       cursor: default;
+      white-space: nowrap;
+      flex-shrink: 0;
     }
     button.pill-status { cursor: pointer; }
     button.pill-status:hover { background: var(--bg-elevated); color: var(--text-primary); }
@@ -445,17 +451,18 @@
 
     .turn-meta-line {
       display: flex;
-      align-items: center;
+      align-items: flex-start;
       justify-content: space-between;
       gap: 10px;
       flex-wrap: wrap;
-      font-size: 0.82rem;
+      font-size: 0.83rem;
       color: var(--text-muted);
     }
     .turn-status-pill {
-      display: inline-flex;
-      align-items: center;
-      gap: 7px;
+      display: block;
+      flex: 1;
+      min-width: 180px;
+      line-height: 1.5;
       color: var(--text-muted);
     }
     .status-tag {
@@ -667,7 +674,7 @@
 
     /* Right Collapsible Details Drawer */
     .inspector-drawer {
-      width: 390px;
+      width: 356px;
       flex-shrink: 0;
       background: var(--bg-sidebar);
       border-left: 1px solid var(--border);
@@ -1324,7 +1331,7 @@
         const vdb = (data.vector_backend || "qdrant").toUpperCase();
         document.getElementById("vdbEngineName").textContent = vdb;
         const stats = data.db_stats || {};
-        document.getElementById("vectorDbBtn").textContent = `${vdb} · ${data.pdf_documents} docs · ${stats.query_vectors || 0} queries`;
+        document.getElementById("vectorDbBtn").textContent = `DB · ${data.pdf_documents} docs · ${stats.query_vectors || 0}q`;
         document.getElementById("dbStatsBox").innerHTML = `
           <div class="inspect-head">Persistent Database Status</div>
           <div class="telemetry-grid">
