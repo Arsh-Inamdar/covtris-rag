@@ -80,17 +80,17 @@ Base revision: `2ef8b82df08a254c0a9423f0873371cab7d9425c`
 ## Kaggle and publication state
 
 - The dual-GPU notebook and runner are prepared. They have not been executed on Kaggle in this session.
+- Commit `c693da1` is pushed to `codex/covtris-rag-engineering-20261216` on GitHub.
+- A hosted Kaggle run is blocked in this session because the Kaggle CLI and API credentials are not configured, and local browser access is unavailable. Kaggle's current documentation lists a T4 x2 accelerator and requires account credentials for CLI notebook pushes; GPU quota and availability depend on the account and current capacity.
 - The evaluation dataset remains author-curated and the existing validation/test pairs overlap. Small pilot scores are not publication evidence.
 - The existing copyright-owner placeholder remains unresolved. Review it before making a public release.
-- The implementation and two-GPU pilot are prepared on the feature branch; GitHub publication and hosted Kaggle execution are the next steps.
 
 ## Remaining milestone work
 
 1. Restore the local model connection and rerun live settings, current-information and false-premise examples.
 2. Finish the broader relevant test and static-check suite.
-3. Commit and push the verified working-tree changes to the existing feature branch.
-4. Run a two-GPU Kaggle validation pilot, inspect outputs and freeze choices on validation.
-5. Run the held-out test once under the frozen settings and write a report that includes exact sample counts, model versions, hardware and limitations.
+3. Authenticate Kaggle in a session with CLI or browser access, run the two-GPU validation pilot, inspect outputs and freeze choices on validation.
+4. Run the held-out test once under the frozen settings and write a report that includes exact sample counts, model versions, hardware and limitations.
 
 ---
 
