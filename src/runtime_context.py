@@ -20,6 +20,15 @@ DATE_CORRECTION = re.compile(
 IGNORE = set("current currently latest newest today now right trending trend trends week month year "
              "date time tell list online search web internet find live december january february march "
              "april may june july august september october november".split())
+TREND_QUERY_RE = re.compile(
+    r"\b(?:trend(?:ing|s)?|rank(?:ed|ing|ings)?|most[- ]played|top\s+\d+)\b", re.I
+)
+TREND_SIGNAL_RE = re.compile(
+    r"\b(?:trend(?:ing|s)?|rank(?:ed|ing|ings)?|most[- ]played|top\s+\d+|"
+    r"concurrent\s+(?:players|users)|monthly\s+active\s+(?:players|users)|"
+    r"daily\s+active\s+(?:players|users)|players?\s+online)\b",
+    re.I,
+)
 
 
 def local_now() -> datetime:
@@ -68,12 +77,27 @@ def relevant_live_source(query: str, item) -> bool:
         return False
     raw_source = (item.chunk.title or "") + " " + (item.chunk.text or "")
     source = terms(raw_source)
-    if re.search(r"\b(?:trending|trends|latest news)\b", query, re.I):
+    if TREND_QUERY_RE.search(query) or re.search(r"\blatest news\b", query, re.I):
         years = re.findall(r"\b20\d{2}\b", query)
         required_year = years[-1] if years else str(local_now().year)
         if not re.search(r"\b" + required_year + r"\b", raw_source):
             return False
-        if not re.search(r"\b(?:trend(?:ing|s)?|popular|rank(?:ed|ing|ings)?|charts?|most played|players|top)\b",
-                         raw_source, re.I):
+        now = local_now()
+        year_is_current = required_year == str(now.year)
+        month = rf"(?:{re.escape(now.strftime('%B'))}|{re.escape(now.strftime('%b'))})"
+        if year_is_current:
+            current_period = re.compile(
+                rf"(?:\b{month}\s+(?:\d{{1,2}}(?:st|nd|rd|th)?[,]?\s+)?{required_year}\b|"
+                rf"\b\d{{1,2}}\s+{month}[.,]?\s+{required_year}\b|"
+                rf"\b{required_year}-{now.month:02d}-\d{{1,2}}\b)",
+                re.I,
+            )
+        else:
+            current_period = re.compile(rf"\b{required_year}\b")
+        statements = re.split(r"(?<=[.!?])\s+|[\r\n;]+", raw_source)
+        if not any(
+            current_period.search(statement) and TREND_SIGNAL_RE.search(statement)
+            for statement in statements
+        ):
             return False
     return len(requested & source) >= min(2, len(requested))

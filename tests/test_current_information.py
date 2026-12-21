@@ -25,8 +25,8 @@ class CurrentInformationTests(unittest.TestCase):
         result = VerificationResult("REFUTE_PREMISE", True, [check], .05)
         answer = _verified_refutation_fallback("What fine applies?", result, [])
         self.assertIn("72 hours", answer)
-        self.assertIn("[gdpr_art33_1]", answer)
-        self.assertIn("does not specify a fine amount", answer)
+        self.assertIn("not 24 hours [gdpr_art33_1].", answer)
+        self.assertIn("can't verify the requested fine amount", answer)
 
     def test_workspace_setting_examples(self):
         state = SimpleNamespace(config=LegalRAGConfig(), workspace_settings={
@@ -47,14 +47,48 @@ class CurrentInformationTests(unittest.TestCase):
                          [{"role": "user", "content": previous}]), previous)
 
     def test_unrelated_and_old_web_results_rejected(self):
-        query = "What online games are currently trending in 2026?"
+        query = f"What online games are currently trending in {local_now().year}?"
         self.assertFalse(relevant_live_source(query, source("MS NOW", "A television news network.")))
         self.assertFalse(relevant_live_source(query, source("Online games", "Popular online games in 2024.")))
         self.assertFalse(relevant_live_source(query, source(
             "List of Roblox games", "The platform had popularity from 2021 through 2026."
         )))
-        self.assertTrue(relevant_live_source(query, source("Online games", "Online games trending in 2026.")))
-        self.assertIn("2026", _web_search_query(query, "games"))
+        actual_source_excerpt = (
+            "Some Roblox games have millions of monthly active players. 99 Nights in the Forest "
+            "had 14.2 million concurrent users at its peak and 26 billion visits as of April 2026. "
+            f"In {local_now():%B %Y}, a film director was announced."
+        )
+        self.assertFalse(relevant_live_source(query, source("List of Roblox games", actual_source_excerpt)))
+        self.assertFalse(relevant_live_source(query, source(
+            "Best PC games", f"Published: {local_now():%d %b %Y}. The best PC games to play right now."
+        )))
+        current_ranking = (
+            f"On {local_now():%B} 18, {local_now().year}, the top 10 online games were ranked by "
+            "concurrent players."
+        )
+        self.assertTrue(relevant_live_source(query, source("Online game charts", current_ranking)))
+        self.assertIn(str(local_now().year), _web_search_query(query, "games"))
+
+    def test_current_trend_with_only_stale_source_abstains(self):
+        query = f"What online games are currently trending in {local_now().year}?"
+        item = source(
+            "List of Roblox games",
+            "99 Nights in the Forest had 14.2 million concurrent users at its peak and 26 billion "
+            f"visits as of April {local_now().year}. In {local_now():%B %Y}, a film director was announced.",
+        )
+        web = Mock()
+        web.search_with_report.return_value = (
+            [item], {}, WebFallbackReport("games", 1, [])
+        )
+        model = Mock()
+        rag = COVTRISRAG(Mock(_idf={}), model, web_fallback=web, enable_decomposition=False)
+        events = list(rag.run_stream(query, use_web_fallback=True, assistant_fallback=True))
+        done = next(event for event in events if event["type"] == "done")
+        final = next(event for event in events if event["type"] == "final_answer")
+        self.assertEqual(done["decision"], "ABSTAIN")
+        self.assertIn("couldn't verify current information", final["answer"])
+        self.assertNotIn("Enable web search", final["answer"])
+        self.assertFalse(model.mock_calls)
 
     def test_no_stale_fallback_when_web_is_off(self):
         model, retriever = Mock(), Mock(_idf={})

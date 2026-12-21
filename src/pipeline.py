@@ -169,9 +169,10 @@ def _verified_refutation_fallback(question: str, verification, evidence: List[Re
         return ""
     check = checks[0]
     source_ids = ", ".join(f"[{source_id}]" for source_id in check.evidence_ids)
-    answer = f"The premise is contradicted by the cited evidence. {check.reason} {source_ids}."
+    reason = (check.reason or "The stated premise conflicts with the passage.").strip().rstrip(".!? ")
+    answer = f"{reason} {source_ids}."
     if re.search(r"\b(?:fine|penalt(?:y|ies)|amount)\b", question, re.I):
-        answer += " The cited passage does not specify a fine amount for this situation."
+        answer += " I can't verify the requested fine amount from the available evidence."
     return answer
 
 
@@ -1626,12 +1627,18 @@ class COVTRISRAG:
         if final_decision == "ABSTAIN":
             source_tier = "abstain"
             if live_required:
-                answer = (
-                    "I couldn't verify current information for this question"
-                    + (" from relevant live sources." if allow_web else " because web search is off.")
-                    + " Enable web search or try a more specific source or time range. "
-                    + "I won't present older model knowledge as a current result."
-                )
+                if allow_web:
+                    answer = (
+                        "I couldn't verify current information for this question from relevant live sources. "
+                        "Try a more specific source or time range. I won't present older model knowledge "
+                        "as a current result."
+                    )
+                else:
+                    answer = (
+                        "I couldn't verify current information for this question because web search is off. "
+                        "Turn on Live Web in Settings or try again with a more specific source or time range. "
+                        "I won't present older model knowledge as a current result."
+                    )
             elif web_report is not None and web_report.rejection_reason:
                 answer = (
                     f"ABSTAIN: The answer could not be verified. {web_report.rejection_reason} "
