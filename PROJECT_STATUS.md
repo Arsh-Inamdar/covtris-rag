@@ -31,7 +31,7 @@ Base revision: `2ef8b82df08a254c0a9423f0873371cab7d9425c`
 ## Dataset and publication limitations
 
 - The evaluation data has 150 preliminary, author-curated cases across three classes; it has not received external expert review. Retrieval annotations exist for 100 cases.
-- Fifteen minimal-pair groups cross the current validation/test split, limiting independent test interpretation.
+- Fifteen non-empty `pair_id` groups cross the current validation/test split, covering 45 cases (18 validation and 27 test). This limits independent test interpretation; some groups contain more than two related cases.
 - The recorded full suite and pilots are exploratory; no new benchmark-quality claim is supported by the one-case or interrupted runs.
 - The proprietary license still has an unresolved rights-holder placeholder. Citation review, external annotations, and publication readiness remain open.
 

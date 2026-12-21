@@ -22,7 +22,7 @@ To rebuild a local source ZIP, run python -m src.package_release. It includes th
 
 ## Research and release checklist
 
-1. Create an independently reviewed evaluation set with questions, expected claims, source passages and cases where the system should abstain. Split related question pairs together. The existing v2 validation and test splits share pair groups, so current results are exploratory.
+1. Create an independently reviewed evaluation set with questions, expected claims, source passages and cases where the system should abstain. Split related questions together. The existing v2 validation and test splits share 15 non-empty `pair_id` groups (45 cases: 18 validation and 27 test), so current results are exploratory.
 2. Compare dense-only, BM25-only, hybrid retrieval and the complete system using the same model, documents and generation settings. Report retrieval recall, claim accuracy, citation support, abstention and latency with sample sizes and uncertainty.
 3. Evaluate document summaries separately. Check coverage across pages, missing key claims, citation accuracy and performance on long documents. Scans, figures and complex tables need additional extraction and separate evaluation.
 4. Run the Kaggle pilot before a full benchmark. Record the hardware, model versions, dataset revision and configuration. Preserve outputs and disclose incomplete runs.
@@ -277,7 +277,7 @@ python eval/run_eval.py --mode mock --dataset v2 --split val --suite all --limit
 
 ### Benchmark data and interpretation
 
-`eval_v2.json` has 150 author-curated cases marked as preliminary and not externally expert-reviewed. It is class-balanced across five domains, with 30 validation and 120 test cases. The splits share 15 minimal-pair groups, so they are not fully independent at the pair/concept level. One hundred cases have supporting-evidence IDs; the remaining 50 cannot contribute to retrieval relevance metrics. The benchmark reports annotation denominators and excludes unlabeled cases from retrieval metrics.
+`eval_v2.json` has 150 author-curated cases marked as preliminary and not externally expert-reviewed. It is class-balanced across five domains, with 30 validation and 120 test cases. Fifteen non-empty `pair_id` groups cross the split boundary, covering 45 cases (18 validation and 27 test), so the splits are not fully independent at the pair/concept level. Some related groups contain more than two cases. One hundred cases have supporting-evidence IDs; the remaining 50 cannot contribute to retrieval relevance metrics. The benchmark reports annotation denominators and excludes unlabeled cases from retrieval metrics.
 
 Decision-label metrics (including false-premise refutation and correct abstention) use the current dataset labels. The “unsupported answer” measure is explicitly a proxy: an answer on a case whose expected decision is REFUTE_PREMISE or ABSTAIN. It is not a human review of each generated factual claim. Paired bootstrap comparisons resample pair groups where available; they do not fix the cross-split pair overlap.
 

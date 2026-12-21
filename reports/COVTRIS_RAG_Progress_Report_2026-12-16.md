@@ -83,7 +83,7 @@ A separate pilot selected five cases across grounded-valid, false-premise, and l
 ## 5. Evaluation caveats
 
 - The 150 evaluation cases are preliminary, author-curated, and not externally expert-reviewed. Retrieval relevance annotations are available for 100 cases.
-- Fifteen minimal-pair groups cross the current validation/test split; it is not independent at the pair/concept level.
+- Fifteen non-empty `pair_id` groups cross the current validation/test split, covering 45 cases (18 validation and 27 test). Some groups contain more than two related cases, so it is not independent at the pair/concept level.
 - Historical 30-case results dated 9 December predate this branch's changes and remain historical evidence only.
 - The completed one-case and interrupted five-case runs are pilots and cannot support publication-level claims.
 
