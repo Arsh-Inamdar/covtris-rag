@@ -8,7 +8,18 @@ from src.retriever import content_keywords
 
 LIVE_CUE = re.compile(
     r"\b(?:currently|today|right now|latest|newest|trending|this (?:week|month|year)|"
-    r"up[- ]to[- ]date|as of now|current (?:status|price|news|trends|ranking|standings|date))\b", re.I
+    r"up[- ]to[- ]date|as of now|current (?:status|price|news|trends|ranking|standings|date|"
+    r"president|prime minister|ceo|chief executive|owner|leader|mayor|governor|minister|"
+    r"chair(?:man|person)?|director|monarch|head of state|head of government|version|"
+    r"population|weather|exchange rate|stock price|election results))\b", re.I
+)
+CURRENT_ROLE_QUESTION = re.compile(
+    r"^\s*(?:who(?:\s+is|'s|s)|name)\s+(?:the\s+)?(?:president|prime minister|ceo|"
+    r"chief executive(?: officer)?|mayor|governor|head of state|head of government)\s+of\b", re.I
+)
+ROLE_OR_VERSION = re.compile(
+    r"\b(?:president|prime minister|ceo|chief executive(?: officer)?|mayor|governor|"
+    r"head of state|head of government|version)\b", re.I
 )
 DATE_QUESTION = re.compile(
     r"^\s*(?:please\s+)?(?:what(?: is|'s|s) (?:the )?(?:current (?:local )?date|date today|today's date|date)|"
@@ -42,7 +53,7 @@ def date_context() -> str:
 
 
 def is_live_request(query: str) -> bool:
-    return bool(LIVE_CUE.search(query or ""))
+    return bool(LIVE_CUE.search(query or "") or CURRENT_ROLE_QUESTION.search(query or ""))
 
 
 def date_answer(query: str) -> str | None:
@@ -77,6 +88,24 @@ def relevant_live_source(query: str, item) -> bool:
         return False
     raw_source = (item.chunk.title or "") + " " + (item.chunk.text or "")
     source = terms(raw_source)
+    role = ROLE_OR_VERSION.search(query or "")
+    if role and is_live_request(query):
+        title = item.chunk.title or ""
+        role_pattern = re.compile(r"\b" + re.escape(role.group()) + r"\b", re.I)
+        # A page about a deputy or former officeholder can mention the office
+        # repeatedly without establishing who currently holds it.
+        if re.search(r"\b(?:deputy|former|acting)\s+" + re.escape(role.group()) + r"\b", title, re.I):
+            return False
+        current_year = str(local_now().year)
+        statements = re.split(r"(?<=[.!?])\s+|[\r\n]+", raw_source)
+        current_statement = any(
+            role_pattern.search(statement) and (
+                re.search(r"\b(?:current|currently|incumbent|latest)\b", statement, re.I)
+                or re.search(r"\b" + current_year + r"\b", statement)
+            ) for statement in statements
+        )
+        if not current_statement:
+            return False
     if TREND_QUERY_RE.search(query) or re.search(r"\blatest news\b", query, re.I):
         years = re.findall(r"\b20\d{2}\b", query)
         required_year = years[-1] if years else str(local_now().year)

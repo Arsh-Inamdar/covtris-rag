@@ -7,7 +7,7 @@ from src.config import LegalRAGConfig
 from src.pipeline import (COVTRISRAG, _web_search_query, _answer_needs_completion,
                           _DRAFT_COMMENTARY_RE, _verified_refutation_fallback)
 from src.retriever import LegalChunk, RetrievedEvidence
-from src.runtime_context import correction_request, date_answer, local_now, relevant_live_source
+from src.runtime_context import correction_request, date_answer, is_live_request, local_now, relevant_live_source
 from src.workspace_advice import workspace_settings_answer
 from src.verifier import reconcile_premise_status, explicit_deadline_conflict
 from src.web_fallback import WebFallbackReport
@@ -30,14 +30,35 @@ class CurrentInformationTests(unittest.TestCase):
 
     def test_workspace_setting_examples(self):
         state = SimpleNamespace(config=LegalRAGConfig(), workspace_settings={
-            "context_tokens": 8192, "output_tokens": 4096, "web_enabled": True})
+            "name": "My workspace", "context_tokens": 8192, "output_tokens": 4096, "web_enabled": True},
+            backend=SimpleNamespace(chat_model="qwen3:4b"))
         for query in ("how can i make your workspace setting better to get best answers covtris",
                       "i mean the setting of workspace settings context tokens 8192 maximum output tokens 4096"):
             answer = workspace_settings_answer(query, state)
             self.assertIn("8,192", answer)
             self.assertIn("4,096", answer)
-            self.assertIn("2,048", answer)
+            self.assertIn("qwen3:4b", answer)
+            self.assertIn("768", answer)
+            self.assertIn("does not force a longer answer", answer)
+            self.assertNotIn("2,048 maximum output tokens", answer)
         self.assertIsNone(workspace_settings_answer("Explain workspace ergonomics", state))
+
+    def test_current_officeholder_and_software_version_queries_use_live_web(self):
+        self.assertTrue(is_live_request("Who is the current prime minister of Canada?"))
+        self.assertTrue(is_live_request("Who is the current CEO of Example Corp?"))
+        self.assertTrue(is_live_request("What is the current version of Qdrant?"))
+        self.assertTrue(is_live_request("Who is the prime minister of Canada?"))
+        self.assertFalse(is_live_request("Who was the first president of Canada?"))
+        self.assertFalse(is_live_request("What is the electric current through this resistor?"))
+
+    def test_current_officeholder_requires_relevant_fresh_statement(self):
+        query = "Who is the prime minister of Canada?"
+        self.assertFalse(relevant_live_source(query, source(
+            "Prime minister of Canada", "The prime minister of Canada took office in 2015.")))
+        self.assertFalse(relevant_live_source(query, source(
+            "Deputy Prime Minister of Canada", "The current prime minister of Canada is named in the cabinet list.")))
+        self.assertTrue(relevant_live_source(query, source(
+            "List of prime ministers of Canada", "The current prime minister of Canada is the incumbent.")))
 
     def test_local_date_and_followup(self):
         self.assertIn(str(local_now().year), date_answer("What is the current date?"))

@@ -1,5 +1,15 @@
 # COVTRIS-RAG Project Status
 
+## Latest validation and reliability update
+
+- Kaggle T4 x2 completed all 30 validation cases for ten systems. P1 matched 28/30 policy decisions, tying A2 and A4. The paired comparisons do not establish a significant advantage. See [the validation report](reports/COVTRIS_Kaggle_Validation_Progress_2026-12-21.md) for matrices, metrics and limitations.
+- The saved notebook version succeeded on Kaggle. The repository notebook now displays generated tables and SVG plots inline on future runs. The live file proxy returned 404, so the complete archive has not been copied into this repository.
+- Workspace advice now uses the active model and loaded settings. The saved web preference is applied at startup and used as the API default. Current officeholder and software-version questions are routed to live search.
+- The local suite passed 100 tests. A SQLite resource warning appeared during the run. The notebook code also parsed successfully.
+- The validation data is small and author-curated. Related cases cross the validation/test boundary, and independent claim review remains outstanding. The project is not ready for final publication claims.
+
+The sections below retain earlier milestones and their original status at the time.
+
 Last updated: 2026-12-21
 Branch: `codex/covtris-rag-engineering-20261216`
 Base revision: `2ef8b82df08a254c0a9423f0873371cab7d9425c`

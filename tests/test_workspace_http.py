@@ -54,7 +54,9 @@ class WorkspaceHTTPTests(unittest.TestCase):
         self.assertIn("build a garden", response["answer"])
         advice = json.loads(self.request("/api/query", {
             "query": "How can I make workspace settings better for answers?"}))
-        self.assertIn("2,048", advice["answer"])
+        self.assertIn("8,192", advice["answer"])
+        self.assertIn("4,096", advice["answer"])
+        self.assertIn("Web search by default:** Off", advice["answer"])
 
     def test_search_saved_message_content(self):
         self.request("/api/query", {"query": "Create a goal to observe a silver telescope",

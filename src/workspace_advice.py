@@ -15,14 +15,15 @@ def workspace_settings_answer(query: str, state) -> str | None:
     context = int(saved.get("context_tokens", cfg.num_ctx))
     output = int(saved.get("output_tokens", cfg.max_output_tokens_limit))
     web = bool(saved.get("web_enabled", getattr(cfg, "enable_web_fallback", True)))
+    model = getattr(getattr(state, "backend", None), "chat_model", cfg.chat_model)
+    base_output = min(int(getattr(cfg, "max_tokens", output)), output)
+    name = str(saved.get("name", "My workspace"))
     return (
-        "For COVTRIS Workspace settings, I recommend starting with **8,192 context tokens** and "
-        "**2,048 maximum output tokens** for Qwen3:4b. These are starting values to measure on your device.\n\n"
-        f"- **Workspace name:** Choose any convenient label. It does not affect answer quality.\n"
+        f"For **{name}**, the active model is **{model}**. These are the settings loaded by the running server:\n\n"
+        f"- **Workspace name:** {name}. This is a label and does not change answer quality.\n"
         f"- **Absolute local folder:** Choose a writable folder with enough free space. Existing data is not moved automatically.\n"
-        f"- **Context tokens:** More space for conversation and retrieved passages uses more memory. Saved value: **{context:,}**.\n"
-        f"- **Maximum output tokens:** Sets a ceiling, not a guaranteed answer length. Saved value: **{output:,}**.\n"
+        f"- **Context tokens:** The active limit is **{context:,}**. It covers the prompt, conversation, and retrieved passages; higher values can use more memory and time.\n"
+        f"- **Maximum output tokens:** The active ceiling is **{output:,}**. The current base response budget is **{base_output:,} tokens**; the answer planner may adjust it for the request, but the ceiling does not force a longer answer.\n"
         f"- **Web search by default:** {'On' if web else 'Off'}. Enable it for current information and check the cited sources.\n\n"
-        "For longer documents, try 16,384 context and 4,096 output if memory permits. Save and restart "
-        "the server if required. Larger limits alone will not fix irrelevant sources or outdated answers."
+        f"Your current **{context:,} context / {output:,} output ceiling** is a reasonable starting point for {model}; there is no universal best setting. Keep it unless you see slow responses or memory errors. To get a longer answer, ask for the detail or word count you need and make sure the output ceiling can support it. For current facts, web search must find relevant, recent sources; otherwise COVTRIS should say it could not verify them. Settings changes take effect after the server restarts."
     )

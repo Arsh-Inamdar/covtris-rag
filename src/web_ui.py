@@ -661,7 +661,7 @@ def make_handler(state: AppState):
                         state.set_chat_model(str(data["model"]))
                     conv_id = str(data.get("conversation_id", "")).strip() or "api_default"
                     system_choice = str(data.get("system", "covtris")).lower()
-                    web_fallback = bool(data.get("web_fallback", False))
+                    web_fallback = bool(data.get("web_fallback", state.config.enable_web_fallback))
                     enrich_pdf_with_web = bool(data.get("enrich_pdf_with_web", False))
                     assistant_fallback = bool(data.get("assistant_fallback", False))
                     format_external = bool(data.get("format_check_external", False))
@@ -768,7 +768,7 @@ def make_handler(state: AppState):
                     query = str(data.get("query", "")).strip()
                     conv_id = str(data.get("conversation_id", "")).strip()
                     system_choice = str(data.get("system", "covtris")).lower()
-                    web_fallback = bool(data.get("web_fallback", False))
+                    web_fallback = bool(data.get("web_fallback", state.config.enable_web_fallback))
                     enrich_pdf_with_web = bool(data.get("enrich_pdf_with_web", False))
                     format_external = bool(data.get("format_check_external", False))
                     if data.get("model"):
@@ -972,6 +972,7 @@ def main() -> int:
             max_num_ctx_limit=int(settings["context_tokens"]),
             max_output_tokens_limit=int(settings["output_tokens"]),
             max_tokens=min(base_cfg.max_tokens, int(settings["output_tokens"])),
+            enable_web_fallback=bool(settings.get("web_enabled", base_cfg.enable_web_fallback)),
         )
     config = replace(
         base_cfg,
