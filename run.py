@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import os
 import sys
 from dataclasses import replace
 from pathlib import Path
@@ -12,7 +13,13 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from src.config import LegalRAGConfig
-from src.llm_client import OllamaClient
+from src.backend_factory import (
+    DEFAULT_HF_CHAT_MODEL,
+    DEFAULT_HF_EMBED_MODEL,
+    create_ollama_backend,
+    create_transformers_backend,
+)
+from src.llm_client import LLMBackend, OllamaClient
 from src.pdf_store import SQLitePDFVectorStore
 from src.pipeline import COVTRISRAG, format_source_attribution
 from src.retriever import HybridDualPolarityRetriever, load_legal_corpus
@@ -40,18 +47,27 @@ def run_single_cli_query(
         overrides["num_ctx"] = num_ctx
     if overrides:
         cfg = replace(cfg, **overrides)
-    client = OllamaClient(
-        base_url=cfg.ollama_base_url,
-        chat_model=cfg.chat_model,
-        embed_model=cfg.embed_model,
-        temperature=cfg.temperature,
-        max_tokens=cfg.max_tokens,
-        num_ctx=cfg.num_ctx,
-        keep_alive=cfg.ollama_keep_alive,
-        disable_thinking=cfg.disable_thinking,
-        timeout_sec=cfg.request_timeout_sec,
-    )
-    client.ping()
+    mode = os.environ.get("LLM_MODE", "ollama").strip().lower()
+    if mode == "transformers":
+        hf_chat_model = os.environ.get("HF_CHAT_MODEL") or (
+            cfg.chat_model if "/" in cfg.chat_model else DEFAULT_HF_CHAT_MODEL
+        )
+        hf_embed_model = os.environ.get("HF_EMBED_MODEL") or (
+            cfg.embed_model if "/" in cfg.embed_model else DEFAULT_HF_EMBED_MODEL
+        )
+        client: LLMBackend = create_transformers_backend(
+            cfg,
+            chat_model=(model or hf_chat_model),
+            embed_model=hf_embed_model,
+        )
+    else:
+        client = create_ollama_backend(
+            cfg,
+            chat_model=cfg.chat_model,
+            embed_model=cfg.embed_model,
+            client_cls=OllamaClient,
+        )
+        client.ping()
     chunks = load_legal_corpus(ROOT / "data" / "multidomain_corpus.json")
     retriever = HybridDualPolarityRetriever(
         chunks=chunks,

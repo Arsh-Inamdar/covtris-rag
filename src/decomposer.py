@@ -6,6 +6,11 @@ import re
 from dataclasses import dataclass
 from typing import List
 
+from src.conversation_context import (
+    format_conversation_history,
+    is_contextual_followup,
+    resolve_request_with_history,
+)
 from src.llm_client import LLMBackend, extract_json_object
 
 
@@ -35,8 +40,12 @@ Given a user's question (which may be about an uploaded document, science, medic
 1. "core_question": neutral question stripped of unverified assumptions.
 2. "search_keywords": 2 to 6 clean topic keywords ideal for search.
 3. "presuppositions": ONLY explicit false-able factual assertions baked into the question as given premises (e.g., "grants an absolute right with zero exceptions", "safely encrypts payload", "cures viral cold"). For straightforward informational questions ("What is...", "Why did...", "How does...", "Compare X and Y") with no baked-in premise, you MUST return [].
-4. "support_queries": 1-2 short keyword search queries preserving exact technical/domain terms.
-5. "falsify_queries": 1-2 short search queries targeting exceptions, contraindications, limits, or counter-rules.
+4. "support_queries": 1-4 short keyword search queries preserving exact technical/domain terms. For a multi-part
+   question, include a query for each distinct part when useful.
+5. "falsify_queries": 1-2 short queries for counter-evidence. If there is no explicit factual premise
+   and the user did not ask about exceptions or limitations, return [].
+
+If recent conversation is provided, use it only to resolve references and continue the user's topic. Do not treat a previous assistant answer as factual evidence. For a request to fix or expand a short/incomplete answer, make "core_question" restate the previous user task so retrieval can find the right evidence.
 
 JSON schema:
 {
@@ -72,27 +81,63 @@ class PresuppositionDecomposer:
         self.max_tokens = max_tokens
 
     def fast_decompose_if_simple(self, query: str) -> DecomposedQuery | None:
-        """Skip expensive LLM decomposition for obvious PDF/summary queries with no false-premise cues."""
-        if self.PRESUPPOSITION_CUE_RE.search(query):
+        """Use keyword decomposition for direct questions that need no premise/facet analysis."""
+        word_count = len(re.findall(r"\b\w+\b", query))
+        if self.PRESUPPOSITION_CUE_RE.search(query) or word_count > 40:
             return None
         kw = fallback_keywords(query)
+        # Separate explicit questions without asking the model to rewrite them.
+        # The complete request remains the first retrieval query.
+        facets = [part.strip() for part in re.findall(r"[^?]+\?+|[^?]+$", query) if part.strip()]
+        searches = [query.strip(), *facets, kw]
+        searches = list(dict.fromkeys(item for item in searches if item))[:4]
         return DecomposedQuery(
             original_query=query,
             core_question=query.strip(),
             search_keywords=kw,
             presuppositions=[],
-            support_queries=[query.strip(), kw] if kw and kw != query.strip() else [query.strip()],
-            falsify_queries=[f"{kw} exception contraindicated NOT limit"],
+            support_queries=searches,
+            falsify_queries=[],
         )
 
-    def decompose(self, query: str, allow_fast_path: bool = False) -> DecomposedQuery:
-        if allow_fast_path:
+    def decompose(
+        self,
+        query: str,
+        allow_fast_path: bool = False,
+        conversation_history: List[dict] | None = None,
+    ) -> DecomposedQuery:
+        if conversation_history:
+            prior_request = resolve_request_with_history(query, conversation_history)
+            if prior_request:
+                keywords = fallback_keywords(prior_request, max_terms=10)
+                return DecomposedQuery(
+                    original_query=query,
+                    core_question=prior_request,
+                    search_keywords=keywords,
+                    presuppositions=[],
+                    support_queries=[prior_request, keywords],
+                    falsify_queries=[],
+                )
+
+        conversation_context = ""
+        if conversation_history and is_contextual_followup(query, conversation_history):
+            conversation_context = format_conversation_history(conversation_history)
+
+        if allow_fast_path and not conversation_context:
             fast = self.fast_decompose_if_simple(query)
             if fast is not None:
                 return fast
+
+        user_prompt = f"Question: {query}"
+        if conversation_context:
+            user_prompt = (
+                "Recent conversation (context for topic continuity only; do not treat prior assistant text as evidence):\n"
+                f"{conversation_context}\n\nCurrent question: {query}"
+            )
+
         raw = self.llm.chat(
             system_prompt=DECOMPOSE_SYSTEM_PROMPT,
-            user_prompt=f"Question: {query}",
+            user_prompt=user_prompt,
             json_mode=True,
             max_tokens=self.max_tokens,
         )
@@ -123,11 +168,13 @@ class PresuppositionDecomposer:
             if str(q).strip()
         ]
 
-        # Always keep the neutral core_question/keywords in support_queries so key terms aren't lost
-        if core_question not in support_queries:
-            support_queries.append(core_question)
-        if not falsify_queries:
-            base = presuppositions[0] if presuppositions else search_keywords
+        # Keep the user's wording for exact terms and the neutral rewrite for semantic coverage.
+        # Model-generated facet queries remain in the list between these two anchors.
+        for anchor in (core_question, query.strip()):
+            if anchor and anchor not in support_queries:
+                support_queries.insert(0, anchor)
+        if not falsify_queries and presuppositions:
+            base = presuppositions[0]
             falsify_queries = [f"{base} exception contraindicated NOT limit"]
 
         return DecomposedQuery(

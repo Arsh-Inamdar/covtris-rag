@@ -1,0 +1,39 @@
+name: RAG quality smoke checks
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  quality:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python: ["3.10", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - run: python -m pip install -e .
+      - name: Focused quality tests
+        run: |
+          python -m unittest discover -s tests -p test_quality_suite.py -v
+          python -m unittest discover -s tests -p test_rag_answer_quality.py -v
+      - name: Check notebook and interface syntax
+        run: |
+          python - <<'PY'
+          import ast, json, re, subprocess, tempfile
+          from pathlib import Path
+          notebook = json.loads(Path("notebooks/kaggle/covtris_quality_smoke.ipynb").read_text())
+          for cell in notebook["cells"]:
+              if cell["cell_type"] == "code":
+                  ast.parse("".join(cell["source"]))
+          html = Path("web/index.html").read_text(encoding="utf-8")
+          with tempfile.TemporaryDirectory() as tmp:
+              for index, script in enumerate(re.findall(r"<script>(.*?)</script>", html, re.S)):
+                  path = Path(tmp) / f"script{index}.js"
+                  path.write_text(script, encoding="utf-8")
+                  subprocess.run(["node", "--check", str(path)], check=True)
+          PY

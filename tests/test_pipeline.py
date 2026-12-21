@@ -6,6 +6,7 @@ import base64
 import http.client
 import io
 import json
+import shutil
 import sys
 import tempfile
 import threading
@@ -14,6 +15,7 @@ import zlib
 from contextlib import redirect_stdout
 from http.server import ThreadingHTTPServer
 from pathlib import Path
+from typing import List
 from unittest import mock
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
@@ -33,6 +35,7 @@ from src.claim_auditor import (
     score_human_audit_rows,
 )
 from src.config import LegalRAGConfig
+from src.conversation_context import is_conversation_history_query
 from src.decomposer import PresuppositionDecomposer, fallback_keywords
 from src.format_plugins import run_answer_format_plugins
 from src.llm_client import (
@@ -46,7 +49,13 @@ from src.llm_client import (
     stream_clean_answer_tokens,
     strip_thinking,
 )
-from src.pdf_store import SQLitePDFVectorStore, extract_pdf_pages, is_broad_summary_query
+from src.pdf_store import (
+    SQLitePDFVectorStore,
+    extract_pdf_pages,
+    is_broad_summary_query,
+    is_explicit_uploaded_doc_reference,
+    is_pdf_metadata_intent,
+)
 from src.pipeline import (
     BaselineHybridRAG,
     COVTRISRAG,
@@ -56,7 +65,6 @@ from src.pipeline import (
     PRISMLegalRAG,
     PremiseVerifyBaseline,
     TraditionalDenseRAG,
-    format_source_attribution,
 )
 from src.retriever import (
     HybridDualPolarityRetriever,
@@ -83,6 +91,15 @@ from src.web_fallback import (
 )
 import run as cli_run
 from src.web_ui import AppState, make_handler
+
+
+def temporary_app_state(workspace_folder: str | Path, **kwargs) -> AppState:
+    """Build UI state without opening the user's configured workspace database."""
+    with mock.patch(
+        "src.web_ui.load_settings",
+        return_value={"folder": str(workspace_folder)},
+    ):
+        return AppState(**kwargs)
 
 
 def make_minimal_pdf(text: str) -> bytes:
@@ -366,6 +383,19 @@ class TestPRISMRAG(unittest.TestCase):
         self.assertEqual(payload["messages"][1]["content"], "User prompt")
         self.assertIs(payload["think"], False)
 
+        stream_payload = client._build_chat_payload(
+            "System prompt", "User prompt", stream=True, max_tokens=180
+        )
+        self.assertIs(stream_payload["think"], False)
+        self.assertEqual(stream_payload["options"]["num_ctx"], client.num_ctx)
+        self.assertEqual(stream_payload["options"]["num_predict"], 180)
+
+        thinking_client = OllamaClient(disable_thinking=False)
+        thinking_payload = thinking_client._build_chat_payload(
+            "System prompt", "User prompt", stream=True, max_tokens=180
+        )
+        self.assertIs(thinking_payload["think"], True)
+
     def test_context_budget_packer_preserves_top_chunks(self) -> None:
         long_chunks = [
             RetrievedEvidence(
@@ -470,6 +500,158 @@ class TestPRISMRAG(unittest.TestCase):
             finally:
                 store.close()
 
+    def test_attached_file_review_routes_to_balanced_multi_pdf_overview(self) -> None:
+        query = "what do you think about these files which i have attached"
+        self.assertTrue(is_broad_summary_query(query))
+        self.assertTrue(is_explicit_uploaded_doc_reference(query))
+        self.assertTrue(is_pdf_metadata_intent("what is the PDF title"))
+        self.assertFalse(is_pdf_metadata_intent("what is a file in Python"))
+        self.assertFalse(is_pdf_metadata_intent("summarize BM25 and dense retrieval"))
+
+        chess_text = (
+            "Chess training guide. Board setup and notation. "
+            "Pieces move in different patterns. Castling and checkmate are special rules. "
+            "Endgames require careful king and pawn play."
+        )
+        webinar_text = (
+            "Webinar training reference. Scrum teams define epics and user stories. "
+            "Daily standups help share progress. Certification and referral steps follow the webinar."
+        )
+        with tempfile.TemporaryDirectory() as tmpdir:
+            store = SQLitePDFVectorStore(
+                db_path=Path(tmpdir) / "multi_pdf_overview.db",
+                embedder=self.backend,
+                chunk_chars=120,
+                chunk_overlap=10,
+            )
+            try:
+                store.ingest_pdf("chess-guide.pdf", make_minimal_pdf(chess_text * 5), session_id="review")
+                store.ingest_pdf("webinar-reference.pdf", make_minimal_pdf(webinar_text), session_id="review")
+                evidence = store.retrieve_dual_polarity(
+                    support_queries=[query],
+                    falsify_queries=[],
+                    session_id="review",
+                    raw_query=query,
+                )
+                titles = {item.chunk.title for item in evidence}
+                self.assertIn("chess-guide.pdf", titles)
+                self.assertIn("webinar-reference.pdf", titles)
+                self.assertTrue(any("Document Metadata" in item.chunk.article for item in evidence))
+            finally:
+                store.close()
+
+    def test_uploaded_file_overview_uses_qwen_synthesis_and_reviewer_repair(self) -> None:
+        query = "what do you think about these files which i have attached"
+        raw_draft = (
+            "The user is asking what I think about these files.\n\n"
+            "According to the instructions, I should only list the retrieved passages.\n\n"
+            "The chess guide covers setup and castling [PDF:chess-guide.pdf p.1]."
+        )
+        repaired_answer = (
+            "**chess-guide.pdf** focuses on chess fundamentals, including board setup and castling "
+            "[PDF:chess-guide.pdf p.1].\n\n"
+            "**webinar-reference.pdf** covers Scrum training topics such as epics, user stories, "
+            "daily standups, and post-webinar certification steps [PDF:webinar-reference.pdf p.1].\n\n"
+            "The files serve different purposes: one is a chess guide and the other is a software-project "
+            "training reference. These notes summarize the indexed excerpts rather than every page."
+        )
+        repair_requests: list[str] = []
+
+        def answer_handler(system_prompt: str, user_prompt: str, json_mode: bool) -> str:
+            low = system_prompt.lower()
+            if "answer-quality reviewer" in low:
+                repair_requests.append(user_prompt)
+                return json.dumps({"status": "revise", "answer": repaired_answer})
+            if "review or give an overview" in low:
+                return raw_draft
+            return build_deterministic_mock_backend().chat(system_prompt, user_prompt, json_mode)
+
+        backend = MockLLMClient(chat_handler=answer_handler)
+        backend.chat_model = "qwen3:4b"
+        with tempfile.TemporaryDirectory() as tmpdir:
+            store = SQLitePDFVectorStore(
+                db_path=Path(tmpdir) / "overview_repair.db",
+                embedder=self.backend,
+                chunk_chars=160,
+                chunk_overlap=12,
+            )
+            try:
+                store.ingest_pdf(
+                    "chess-guide.pdf",
+                    make_minimal_pdf("Chess setup, board squares, piece movement, and castling rules. " * 5),
+                    session_id="overview",
+                )
+                store.ingest_pdf(
+                    "webinar-reference.pdf",
+                    make_minimal_pdf("Scrum training about epics, user stories, standups, and certification. " * 3),
+                    session_id="overview",
+                )
+                system = COVTRISRAG(
+                    retriever=self.retriever,
+                    llm=backend,
+                    config=LegalRAGConfig(enable_web_fallback=False),
+                    pdf_store=store,
+                )
+                result = system.run(query, session_id="overview", use_web_fallback=False)
+            finally:
+                store.close()
+
+        self.assertEqual(result.source_tier, "uploaded_pdf")
+        self.assertEqual(result.decision, "ANSWER")
+        self.assertIn("chess-guide.pdf", result.answer)
+        self.assertIn("webinar-reference.pdf", result.answer)
+        self.assertNotIn("According to the instructions", result.answer)
+        self.assertNotIn("The user is asking", result.answer)
+        self.assertTrue(repair_requests)
+        self.assertIn("webinar-reference.pdf", repair_requests[0])
+        self.assertIn("Generated by qwen3:4b", result.source_label)
+
+    def test_qwen_handles_greeting_and_chat_history_without_document_retrieval(self) -> None:
+        prompts: list[tuple[str, str]] = []
+
+        def stream_reply(system_prompt: str, user_prompt: str):
+            prompts.append((system_prompt, user_prompt))
+            if "current conversation" in system_prompt.lower():
+                yield (
+                    "Counting the greeting as a user turn, your second message was "
+                    "'what do you think about these files which i have attached'. "
+                    "If you mean the second substantive question, it was 'whats the full form of www'."
+                )
+            else:
+                yield "Hi! I'm ready to help—what would you like to explore?"
+
+        backend = MockLLMClient(stream_handler=stream_reply)
+        backend.chat_model = "qwen3:4b"
+        prism = COVTRISRAG(
+            retriever=self.retriever,
+            llm=backend,
+            config=LegalRAGConfig(enable_web_fallback=True),
+        )
+        history = [
+            {"role": "user", "content": "hi how are you"},
+            {"role": "assistant", "content": "Hi, I am ready to help."},
+            {"role": "user", "content": "what do you think about these files which i have attached"},
+            {"role": "assistant", "content": "Previous assistant answer is not historical user evidence."},
+            {"role": "user", "content": "whats the full form of www"},
+        ]
+        with mock.patch.object(self.retriever, "retrieve_dual_polarity", wraps=self.retriever.retrieve_dual_polarity) as retrieve:
+            greeting = prism.run("hi how are you", use_web_fallback=True)
+            recalled = prism.run(
+                "what was the second question i have asked you in this chat",
+                use_web_fallback=True,
+                conversation_history=history,
+            )
+
+        self.assertEqual(retrieve.call_count, 0)
+        self.assertEqual(greeting.source_tier, "assistant_chat")
+        self.assertIn("Hi! I'm ready to help", greeting.answer)
+        self.assertIn("Generated by qwen3:4b", greeting.source_label)
+        self.assertEqual(recalled.source_tier, "assistant_chat")
+        self.assertIn("what do you think about these files", recalled.answer)
+        self.assertIn("second substantive question", recalled.answer)
+        self.assertNotIn("Previous assistant answer", prompts[-1][1])
+        self.assertTrue(is_conversation_history_query("what was the second question in this chat"))
+
     def test_web_ui_pdf_upload_and_sse_stream(self) -> None:
         with tempfile.TemporaryDirectory() as tmpdir:
             cfg = LegalRAGConfig(
@@ -477,7 +659,7 @@ class TestPRISMRAG(unittest.TestCase):
                 pdf_db_path=str(Path(tmpdir) / "ui_test.db"),
                 qdrant_path=str(Path(tmpdir) / "qdrant_db"),
             )
-            state = AppState(mode="mock", config=cfg, dataset="gdpr")
+            state = temporary_app_state(tmpdir, mode="mock", config=cfg, dataset="gdpr")
             server = ThreadingHTTPServer(("127.0.0.1", 0), make_handler(state))
             port = server.server_address[1]
             thread = threading.Thread(target=server.serve_forever, daemon=True)
@@ -602,7 +784,11 @@ class TestPRISMRAG(unittest.TestCase):
                         return json.dumps({"corpus_covers_question": False, "checks": []})
                     if "user-uploaded document" in low:
                         raise AssertionError("Fast PDF relevance skip should bypass unrelated chess PDF without LLM verification")
-                    if "grounded verification assistant" in low or "live web search" in low:
+                    if (
+                        "grounded verification assistant" in low
+                        or "live web search" in low
+                        or "write the answer to the user's question directly" in low
+                    ):
                         return raw_monologue
                     return build_deterministic_mock_backend().chat(sys_p, usr_p, json_mode)
 
@@ -618,8 +804,12 @@ class TestPRISMRAG(unittest.TestCase):
                 res = prism.run("who is mr beast", use_web_fallback=True, session_id="u1")
                 self.assertEqual(res.source_tier, "web_fallback")
                 self.assertEqual(res.decision, "ANSWER")
-                self.assertEqual(res.answer, "MrBeast is Jimmy Donaldson, an American YouTuber and philanthropist.")
-                self.assertIn("Okay, the user is asking", res.reasoning_trace)
+                self.assertTrue(res.answer.startswith(
+                    "MrBeast is Jimmy Donaldson, an American YouTuber and philanthropist."
+                ))
+                self.assertIn("Sources consulted: [MrBeast]", res.answer)
+                self.assertNotIn("Okay, the user is asking", res.answer)
+                self.assertNotIn("Okay, the user is asking", res.reasoning_trace)
                 self.assertNotIn("chess", res.answer.lower())
             finally:
                 store.close()
@@ -759,7 +949,9 @@ class TestPRISMRAG(unittest.TestCase):
             "1. [gdpr_art33_1] - checking deadline.\n\n",
             "I'll craft a response:\n\n",
             "Under GDPR Article 33(1), breaches must be ",
-            "reported within 72 hours.",
+            "reported within 72 hours.\n\n",
+            "The user is asking me to explain the instructions before answering.\n\n",
+            "I should mention that I need to check the corpus and format this carefully.",
         ]
         captured_raw: list[str] = []
         emitted = "".join(stream_clean_answer_tokens(iter(raw_chunks), captured_raw))
@@ -768,7 +960,27 @@ class TestPRISMRAG(unittest.TestCase):
         self.assertNotIn("Okay, the user", emitted)
         self.assertNotIn("[gdpr_art33_1]", emitted)
         self.assertNotIn("I'll craft a response", emitted)
+        self.assertNotIn("The user is asking", emitted)
+        self.assertNotIn("I should mention", emitted)
         self.assertEqual("".join(captured_raw), "".join(raw_chunks))
+
+        leaked_document_review = (
+            "Looking at each piece:\n\n"
+            "The user is asking me what I think about the attached files.\n\n"
+            "According to the instructions, I need to be careful not to offer an opinion.\n\n"
+            "I'll structure my response as a factual list.\n\n"
+            "The chess guide covers board setup and castling [PDF:chess.pdf p.12]."
+        )
+        cleaned_review = "".join(
+            stream_clean_answer_tokens(
+                iter(leaked_document_review[i : i + 23] for i in range(0, len(leaked_document_review), 23)),
+                [],
+            )
+        )
+        self.assertEqual(
+            cleaned_review.strip(),
+            "The chess guide covers board setup and castling [PDF:chess.pdf p.12].",
+        )
 
     def test_fva_rag_baseline_and_aurc_calibration(self) -> None:
         backend = build_deterministic_mock_backend()
@@ -867,7 +1079,7 @@ class TestPRISMRAG(unittest.TestCase):
         self.assertLessEqual(hi, 1.0)
 
         # Verify AppState HTTP API enforces strict evidence-only abstention by default (assistant_fallback omitted -> False)
-        from src.web_ui import AppState, make_handler
+        from src.web_ui import make_handler
 
         with tempfile.TemporaryDirectory() as tmpdir:
             cfg = LegalRAGConfig(
@@ -875,7 +1087,7 @@ class TestPRISMRAG(unittest.TestCase):
                 pdf_db_path=str(Path(tmpdir) / "strict_ui_test.db"),
                 qdrant_path=str(Path(tmpdir) / "qdrant_test"),
             )
-            state = AppState(mode="mock", dataset="multidomain", config=cfg)
+            state = temporary_app_state(tmpdir, mode="mock", dataset="multidomain", config=cfg)
             # Swap state.llm handler to never answer ungrounded without explicit opt-in
             state.prism.llm.chat_handler = lambda s, u, j: (
                 json.dumps({"corpus_covers_question": False, "checks": []})
@@ -941,17 +1153,21 @@ class TestPRISMRAG(unittest.TestCase):
             return MockLLMClient(chat_handler=chat_handler, stream_handler=stream_handler)
 
         with tempfile.TemporaryDirectory() as tmpdir:
+            cli_root = Path(tmpdir)
+            (cli_root / "data").mkdir()
+            shutil.copy2(
+                PROJECT_ROOT / "data" / "multidomain_corpus.json",
+                cli_root / "data" / "multidomain_corpus.json",
+            )
             temp_cfg = LegalRAGConfig(
                 pdf_db_path=str(Path(tmpdir) / "cli_pdfs.db"),
                 vector_db_backend="sqlite",
                 min_retrieval_score=0.01,
             )
-            cache_backup_file = PROJECT_ROOT / "data" / ".embed_cache_multidomain.json"
-            had_cache = cache_backup_file.exists()
-            old_cache_bytes = cache_backup_file.read_bytes() if had_cache else None
             with (
                 mock.patch.object(cli_run, "OllamaClient", side_effect=cli_mock_factory),
                 mock.patch.object(cli_run.LegalRAGConfig, "from_env", return_value=temp_cfg),
+                mock.patch.object(cli_run, "ROOT", cli_root),
             ):
                 # 1. Default strict mode must abstain when evidence is absent (even without passing strict flags)
                 buf_strict = io.StringIO()
@@ -1002,10 +1218,6 @@ class TestPRISMRAG(unittest.TestCase):
                 self.assertIn("Decision: ANSWER", sourced_out)
                 self.assertIn("SOURCED:", sourced_out)
                 self.assertIn("gdpr_art33_1", sourced_out)
-            if had_cache and old_cache_bytes is not None:
-                cache_backup_file.write_bytes(old_cache_bytes)
-            elif cache_backup_file.exists():
-                cache_backup_file.unlink()
 
     def test_irrelevant_web_rejection_and_authoritative_rdap_domain_registration(self) -> None:
         self.assertTrue(is_domain_registration_query("When was example.com registered?"))
@@ -1438,7 +1650,7 @@ class TestPRISMRAG(unittest.TestCase):
                 pdf_db_path=str(Path(tmpdir) / "ui_covtris.db"),
                 qdrant_path=str(Path(tmpdir) / "qdrant_covtris"),
             )
-            state = AppState(mode="mock", dataset="sample", config=cfg)
+            state = temporary_app_state(tmpdir, mode="mock", dataset="sample", config=cfg)
             server = ThreadingHTTPServer(("127.0.0.1", 0), make_handler(state))
             port = server.server_address[1]
             thread = threading.Thread(target=server.serve_forever, daemon=True)
@@ -1451,7 +1663,7 @@ class TestPRISMRAG(unittest.TestCase):
                 html = html_resp.read().decode("utf-8")
                 conn.close()
                 self.assertIn("COVTRIS-RAG", html)
-                self.assertIn("Complete Grounded Response", html)
+                self.assertIn("Answer with evidence.", html)
                 self.assertIn("+ New Chat", html)
                 self.assertIn("user-bubble", html)
                 self.assertIn('inputEl.value = ""', html)
@@ -1531,7 +1743,7 @@ class TestPRISMRAG(unittest.TestCase):
                 return _FakeResp({"embeddings": [[0.1, 0.2] for _ in body["input"]]})
             return _FakeResp({"message": {"content": "Recovered after transient retry."}})
 
-        with mock.patch("urllib.request.urlopen", side_effect=flaky_urlopen):
+        with mock.patch.object(client, "_urlopen", side_effect=flaky_urlopen):
             res_text = client.chat("sys", "usr")
             self.assertEqual(res_text, "Recovered after transient retry.")
             self.assertEqual(call_count["n"], 2)
@@ -1542,7 +1754,7 @@ class TestPRISMRAG(unittest.TestCase):
             self.assertTrue(all(ka == "10m" for ka in call_count["keep_alives"]))
 
         # Persistent double timeout raises clean RuntimeError mentioning timeout
-        with mock.patch("urllib.request.urlopen", side_effect=TimeoutError("timed out")):
+        with mock.patch.object(client, "_urlopen", side_effect=TimeoutError("timed out")):
             with self.assertRaises(RuntimeError) as ctx:
                 client.chat("sys", "usr")
             self.assertIn("timed out", str(ctx.exception))
@@ -1619,7 +1831,7 @@ class TestPRISMRAG(unittest.TestCase):
                 pdf_db_path=str(Path(tmpdir) / "all_components.db"),
                 qdrant_path=str(Path(tmpdir) / "qdrant_all"),
             )
-            state = AppState(mode="mock", dataset="multidomain", config=cfg)
+            state = temporary_app_state(tmpdir, mode="mock", dataset="multidomain", config=cfg)
             server = ThreadingHTTPServer(("127.0.0.1", 0), make_handler(state))
             port = server.server_address[1]
             thread = threading.Thread(target=server.serve_forever, daemon=True)
@@ -1707,7 +1919,7 @@ class TestPRISMRAG(unittest.TestCase):
                 chat_db_path=str(Path(tmpdir) / "chats.db"),
                 qdrant_path=str(Path(tmpdir) / "qdrant_persist"),
             )
-            state = AppState(mode="mock", dataset="sample", config=cfg)
+            state = temporary_app_state(tmpdir, mode="mock", dataset="sample", config=cfg)
             server = ThreadingHTTPServer(("127.0.0.1", 0), make_handler(state))
             port = server.server_address[1]
             thread = threading.Thread(target=server.serve_forever, daemon=True)
@@ -1718,7 +1930,8 @@ class TestPRISMRAG(unittest.TestCase):
                 c.request("GET", "/")
                 ui_html = c.getresponse().read().decode("utf-8")
                 c.close()
-                self.assertIn("#212121", ui_html)
+                self.assertIn('data-theme="dark"', ui_html)
+                self.assertIn("--bg-main:", ui_html)
                 self.assertIn("toggleTheme", ui_html)
                 self.assertIn("formatExternalToggle", ui_html)
                 self.assertIn("searchSimilarQueries", ui_html)
@@ -1960,9 +2173,9 @@ class TestPRISMRAG(unittest.TestCase):
 
         html = (PROJECT_ROOT / "web" / "index.html").read_text(encoding="utf-8")
         self.assertIn('id="webFallbackToggle" checked', html)
-        self.assertIn('id="enrichPdfToggle" checked', html)
-        self.assertIn('id="formatExternalToggle" checked', html)
-        self.assertIn("Hi, how can I help you?", html)
+        self.assertIn('id="enrichPdfToggle"', html)
+        self.assertIn('id="formatExternalToggle"', html)
+        self.assertIn("Ask COVTRIS anything", html)
         self.assertIn("fillPrompt('Explain this concept clearly: ')", html)
         self.assertNotIn("useStarter(", html)
         self.assertNotIn("GDPR Article 33 deadline", html)

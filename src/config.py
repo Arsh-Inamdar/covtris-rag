@@ -103,6 +103,7 @@ class LegalRAGConfig:
     # Verification & format checking settings
     enable_counterfactual_check: bool = True
     enable_claim_audit: bool = True
+    enable_general_answer_review: bool = True
     enable_languagetool_plugin: bool = False
     embedding_cache_path: str = "data/.embed_cache.json"
 
@@ -118,6 +119,7 @@ class LegalRAGConfig:
             max_tokens=_env_int("MAX_TOKENS", cls.max_tokens),
             max_output_tokens_limit=_env_int("MAX_OUTPUT_TOKENS_LIMIT", cls.max_output_tokens_limit),
             strict_token_cap=_env_bool("STRICT_TOKEN_CAP", cls.strict_token_cap),
+            enable_general_answer_review=_env_bool("ENABLE_GENERAL_ANSWER_REVIEW", cls.enable_general_answer_review),
             json_max_tokens=_env_int("JSON_MAX_TOKENS", cls.json_max_tokens),
             max_num_ctx_limit=_env_int("MAX_NUM_CTX_LIMIT", cls.max_num_ctx_limit),
             ollama_keep_alive=_env_str("OLLAMA_KEEP_ALIVE", cls.ollama_keep_alive),

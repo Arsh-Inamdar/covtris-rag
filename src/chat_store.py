@@ -230,6 +230,21 @@ class PersistentChatStore:
             for r in rows
         ]
 
+    def search_conversations(self, query: str, session_id: str = "default", limit: int = 100) -> List[Dict[str, Any]]:
+        term = "%" + query.strip().lower()[:150] + "%"
+        with self._connect() as conn:
+            cur = conn.cursor()
+            cur.execute(self._sql(
+                "SELECT c.conversation_id,c.title,c.mode,c.model,c.created_at,c.updated_at,"
+                "(SELECT COUNT(*) FROM messages m WHERE m.conversation_id=c.conversation_id) "
+                "FROM conversations c WHERE c.session_id=? AND (LOWER(c.title) LIKE ? OR EXISTS "
+                "(SELECT 1 FROM messages m WHERE m.conversation_id=c.conversation_id AND LOWER(m.content) LIKE ?)) "
+                "ORDER BY c.updated_at DESC LIMIT ?"
+            ), (session_id, term, term, limit))
+            rows = cur.fetchall()
+        return [dict(conversation_id=r[0], title=r[1], mode=r[2], model=r[3], created_at=float(r[4]),
+                     updated_at=float(r[5]), message_count=int(r[6])) for r in rows]
+
     def get_conversation(self, conversation_id: str, session_id: Optional[str] = None) -> Optional[Dict[str, Any]]:
         with self._connect() as conn:
             cur = conn.cursor()
@@ -293,6 +308,34 @@ class PersistentChatStore:
             "updated_at": float(c_row[6]),
             "messages": messages,
         }
+
+    def get_recent_messages(
+        self,
+        conversation_id: str,
+        session_id: Optional[str] = None,
+        limit: int = 6,
+    ) -> List[Dict[str, str]]:
+        """Load a small, text-only history window for query continuity."""
+        cid = conversation_id.strip()
+        if not cid:
+            return []
+        bounded_limit = max(1, min(int(limit), 100))
+        with self._connect() as conn:
+            cur = conn.cursor()
+            sql = (
+                "SELECT m.role, m.content FROM messages m "
+                "JOIN conversations c ON c.conversation_id = m.conversation_id "
+                "WHERE m.conversation_id = ?"
+            )
+            params: List[Any] = [cid]
+            if session_id:
+                sql += " AND c.session_id = ?"
+                params.append(session_id)
+            sql += " ORDER BY m.created_at DESC LIMIT ?"
+            params.append(bounded_limit)
+            cur.execute(self._sql(sql), tuple(params))
+            rows = cur.fetchall()
+        return [{"role": row[0], "content": row[1]} for row in reversed(rows)]
 
     def delete_conversation(self, conversation_id: str, session_id: Optional[str] = None) -> bool:
         with self._connect() as conn:

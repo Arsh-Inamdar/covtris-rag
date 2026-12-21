@@ -1,0 +1,49 @@
+"""Build a local source release without personal workspace files."""
+from __future__ import annotations
+
+import argparse
+from pathlib import Path
+from zipfile import ZIP_DEFLATED, ZipFile
+
+ROOT = Path(__file__).resolve().parents[1]
+FILES = (
+    "README.md", "LICENSE", "COPYRIGHT_AND_PUBLICATION_GUIDE.md", "pyproject.toml",
+    "requirements.txt", ".env.example", "setup.ps1", "setup.sh", "start-covtris.cmd",
+    "run.py", "web/index.html", "data/multidomain_corpus.json", "data/sample_gdpr.json",
+    "data/corpus_v2.json", "data/eval_v2.json", "data/eval_benchmark.json", "data/eval_multidomain.json",
+    "tests/test_document_summary_flow.py", "tests/test_workspace_features.py", "tests/test_workspace_http.py",
+    "tests/test_current_information.py", "tests/test_source_workspace.py", "tests/test_general_answers.py", "tests/test_rag_answer_quality.py",
+    "notebooks/kaggle/README.md", "notebooks/kaggle/covtris_quality_smoke.ipynb",
+    "notebooks/kaggle/covtris_rag_benchmark.ipynb", "notebooks/kaggle/covtris_dual_gpu_pilot.ipynb",
+)
+
+
+def release_files(root: Path):
+    for name in FILES:
+        path = root / name
+        if not path.is_file():
+            raise FileNotFoundError(name)
+        yield path
+    for folder in ("src", "eval", "benchmarks"):
+        for path in sorted((root / folder).rglob("*.py")):
+            if "__pycache__" not in path.parts:
+                yield path
+
+
+def build_release(output: Path, root: Path = ROOT) -> Path:
+    output.parent.mkdir(parents=True, exist_ok=True)
+    with ZipFile(output, "w", ZIP_DEFLATED) as archive:
+        for path in release_files(root):
+            archive.write(path, "COVTRIS-RAG/" + path.relative_to(root).as_posix())
+    return output
+
+
+def main():
+    parser = argparse.ArgumentParser(description="Create a COVTRIS source release ZIP.")
+    parser.add_argument("--output", type=Path, default=ROOT / "dist" / "COVTRIS-RAG-local.zip")
+    args = parser.parse_args()
+    print(build_release(args.output))
+
+
+if __name__ == "__main__":
+    main()

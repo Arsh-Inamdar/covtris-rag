@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import io
 import json
+import logging
 import re
 import sqlite3
 import time
@@ -14,6 +15,11 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Dict, Iterator, List, Optional, Tuple
 
+from src.embedding_tasks import (
+    EmbeddingTask,
+    embedding_format_signature,
+    prepare_embedding_inputs,
+)
 from src.llm_client import LLMBackend
 from src.retriever import (
     HybridDualPolarityRetriever,
@@ -24,29 +30,53 @@ from src.retriever import (
 )
 from src.vector_db import QdrantVectorBackend
 
+logger = logging.getLogger(__name__)
+
 
 PDF_STREAM_RE = re.compile(rb"stream\r?\n(.*?)\r?\nendstream", re.DOTALL)
 PDF_TEXT_OP_RE = re.compile(r"\(([^()\\]*(?:\\.[^()\\]*)*)\)\s*Tj|\[(.*?)\]\s*TJ", re.DOTALL)
 PDF_ARRAY_STR_RE = re.compile(r"\(([^()\\]*(?:\\.[^()\\]*)*)\)")
 PDF_META_QUERY_RE = re.compile(
-    r"\b(pdf|document|file|book|title|author|chapter|section|contents|summary|summarize|overview|page\s+\d+)\b",
+    r"\b(pdfs?|documents?|files?|books?|title|author|chapter|section|contents|summary|summarize|overview|page\s+\d+)\b",
     re.IGNORECASE,
 )
 PDF_SELF_REF_RE = re.compile(
-    r"\b(the\s+pdf|this\s+pdf|my\s+pdf|uploaded\s+pdf|in\s+the\s+pdf|does\s+the\s+pdf|from\s+the\s+pdf|"
-    r"the\s+document|this\s+document|uploaded\s+document|the\s+book|this\s+book|this\s+file|the\s+file|"
-    r"attached\s+pdf|attached\s+document|attached\s+file)\b",
+    r"\b(?:(?:the|this|my|uploaded|attached|these|those)\s+(?:pdfs?|documents?|files?|books?)|"
+    r"in\s+the\s+(?:pdf|document|file|book)|does\s+the\s+(?:pdf|document|file|book)|"
+    r"from\s+the\s+(?:pdf|document|file|book)|"
+    r"(?:pdfs?|documents?|files?)\s+(?:that|which)\s+i\s+(?:have\s+)?attached)\b",
     re.IGNORECASE,
 )
 BROAD_SUMMARY_RE = re.compile(
-    r"\b(what\s+does\s+the\s+pdf|what\s+is\s+(?:the|this)\s+(?:pdf|document|book|file)\s+about|"
+    r"\b(?:what\s+does\s+the\s+pdf|what\s+is\s+(?:the|this)\s+(?:pdf|document|book|file)\s+about|"
+    r"what\s+do\s+you\s+think\s+(?:about|of)\s+(?:(?:these|those|the|my|uploaded|attached)\s+)*(?:pdfs?|documents?|files?|books?)|"
+    r"what\s+are\s+(?:these|those|the|my|attached)\s+(?:pdfs?|documents?|files?)|"
+    r"(?:review|assess|analy[sz]e)\s+(?:(?:these|those|the|my|uploaded|attached)\s+)*(?:pdfs?|documents?|files?|books?)|"
+    r"tell\s+me\s+about\s+(?:(?:these|those|the|my|uploaded|attached)\s+)*(?:pdfs?|documents?|files?|books?)|"
     r"summarize|summary|overview|key\s+points|main\s+topics|entire|whole|all\s+about|in\s+detail|5000\s+words)\b",
+    re.IGNORECASE,
+)
+PDF_METADATA_INTENT_RE = re.compile(
+    r"\b(?:what\s+(?:is|are)\s+(?:the\s+)?(?:pdf|document|file|book)\s+"
+    r"(?:title|author|filename|page\s+count|number\s+of\s+pages)|"
+    r"(?:title|author|filename|page\s+count)\s+of\s+(?:the\s+|this\s+|my\s+|uploaded\s+)?"
+    r"(?:pdf|document|file|book)|"
+    r"how\s+many\s+pages\s+(?:does|is\s+in)\s+(?:the\s+|this\s+|my\s+|uploaded\s+)?"
+    r"(?:pdf|document|file|book)|"
+    r"who\s+(?:wrote|is\s+the\s+author\s+of)\s+(?:the\s+|this\s+|my\s+|uploaded\s+)?"
+    r"(?:pdf|document|file|book)|"
+    r"list\s+(?:the\s+)?(?:uploaded\s+)?(?:pdfs|documents|files))\b",
     re.IGNORECASE,
 )
 
 
 def is_pdf_meta_query(query: str) -> bool:
     return bool(PDF_META_QUERY_RE.search(query))
+
+
+def is_pdf_metadata_intent(query: str) -> bool:
+    """Match requests for metadata about an uploaded document, not generic uses of 'file' or 'chapter'."""
+    return bool(PDF_METADATA_INTENT_RE.search(query or ""))
 
 
 def is_explicit_uploaded_doc_reference(query: str) -> bool:
@@ -216,9 +246,10 @@ class SQLitePDFVectorStore:
                 self._qdrant = backend
 
         self._init_schema()
+        reindexed_embeddings = self._reindex_persisted_embeddings_if_needed()
         self._retrievers: Dict[str, HybridDualPolarityRetriever] = {}
         self._rebuild_all_indices()
-        self._sync_existing_to_qdrant()
+        self._sync_existing_to_qdrant(force=reindexed_embeddings)
 
     @property
     def vector_backend_name(self) -> str:
@@ -263,6 +294,14 @@ class SQLitePDFVectorStore:
                     text TEXT NOT NULL,
                     embedding_json TEXT NOT NULL,
                     FOREIGN KEY (doc_id) REFERENCES pdf_documents(doc_id) ON DELETE CASCADE
+                )
+                """
+            )
+            conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS pdf_store_meta (
+                    key TEXT PRIMARY KEY,
+                    value TEXT NOT NULL
                 )
                 """
             )
@@ -321,10 +360,10 @@ class SQLitePDFVectorStore:
             for sid, srows in grouped.items()
         }
 
-    def _sync_existing_to_qdrant(self) -> None:
+    def _sync_existing_to_qdrant(self, force: bool = False) -> None:
         if self._qdrant is None or not self._qdrant.enabled:
             return
-        if self._qdrant.count_points() > 0:
+        if not force and self._qdrant.count_points() > 0:
             return
         with self._connect() as conn:
             rows = conn.execute(
@@ -349,12 +388,68 @@ class SQLitePDFVectorStore:
         for (doc_id, sid), (chunks, embs) in by_doc.items():
             self._qdrant.upsert_document_chunks(doc_id, sid, chunks, embs)
 
-    def _embed_batched(self, texts: List[str], batch_size: int = 32) -> List[List[float]]:
+    def _embed_batched(
+        self,
+        texts: List[str],
+        batch_size: int = 32,
+        task: EmbeddingTask = "document",
+    ) -> List[List[float]]:
         all_vecs: List[List[float]] = []
         for i in range(0, len(texts), batch_size):
             batch = texts[i : i + batch_size]
-            all_vecs.extend(self.embedder.embed(batch))
+            prepared = prepare_embedding_inputs(self.embedder, batch, task)
+            all_vecs.extend(self.embedder.embed(prepared))
         return all_vecs
+
+    def _reindex_persisted_embeddings_if_needed(self) -> bool:
+        """Re-embed saved uploads when model or task formatting changes."""
+        # The mock backend is for offline UI/tests. Never replace real saved vectors
+        # with mock vectors just because someone opened the application in mock mode.
+        if type(self.embedder).__name__ == "MockLLMClient":
+            return False
+
+        target_signature = embedding_format_signature(self.embedder)
+        with self._connect() as conn:
+            saved_signature_row = conn.execute(
+                "SELECT value FROM pdf_store_meta WHERE key = ?",
+                ("embedding_format_signature",),
+            ).fetchone()
+            rows = conn.execute(
+                "SELECT chunk_id, filename, page_num, text FROM pdf_chunks ORDER BY rowid ASC"
+            ).fetchall()
+
+        if saved_signature_row and saved_signature_row[0] == target_signature:
+            return False
+
+        if not rows:
+            with self._connect() as conn:
+                conn.execute(
+                    "INSERT INTO pdf_store_meta (key, value) VALUES (?, ?) "
+                    "ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+                    ("embedding_format_signature", target_signature),
+                )
+            return False
+
+        logger.info(
+            "Re-embedding %s saved document chunks for the configured embedding model/task format.",
+            len(rows),
+        )
+        texts = [f"PDF:{filename} p.{page_num}: {text}" for _, filename, page_num, text in rows]
+        embeddings = self._embed_batched(texts)
+        if len(embeddings) != len(rows):
+            raise RuntimeError("Embedding model returned mismatched vector count during document reindex.")
+
+        with self._connect() as conn:
+            conn.executemany(
+                "UPDATE pdf_chunks SET embedding_json = ? WHERE chunk_id = ?",
+                [(json.dumps(vector), row[0]) for row, vector in zip(rows, embeddings)],
+            )
+            conn.execute(
+                "INSERT INTO pdf_store_meta (key, value) VALUES (?, ?) "
+                "ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+                ("embedding_format_signature", target_signature),
+            )
+        return True
 
     def list_documents(self, session_id: str = "default") -> List[PDFDocumentInfo]:
         with self._connect() as conn:
@@ -519,25 +614,41 @@ class SQLitePDFVectorStore:
     def get_broad_summary_evidence(
         self, session_id: str = "default", max_chunks: int = 12
     ) -> List[RetrievedEvidence]:
-        """Evenly sample chunks across uploaded PDFs for broad summary queries."""
+        """Sample each uploaded PDF separately so large files cannot hide smaller ones."""
         ret = self._retrievers.get(session_id or "default")
         if not ret or not ret.chunks:
             return []
         front = self.get_front_matter_evidence(session_id=session_id)
         seen = {f.chunk.chunk_id for f in front}
-        chunks = ret.chunks
-        total = len(chunks)
-        if total <= max_chunks:
-            sampled = chunks
-        else:
-            step = total / max_chunks
-            sampled = [chunks[int(i * step)] for i in range(max_chunks)]
+        docs = self.list_documents(session_id=session_id)
+        groups = [
+            [c for c in ret.chunks if c.chunk_id.startswith(f"{doc.doc_id}_c") and c.chunk_id not in seen]
+            for doc in docs
+        ]
+        groups = [group for group in groups if group]
+        if not groups:
+            groups = [[c for c in ret.chunks if c.chunk_id not in seen]]
+        limit = max(max_chunks, len(front))
+        extra_slots = max(0, limit - len(front))
+        per_group, remainder = divmod(extra_slots, max(len(groups), 1))
+        sampled = []
+        for group_idx, group in enumerate(groups):
+            quota = per_group + (1 if group_idx < remainder else 0)
+            take = min(quota, len(group))
+            if take == 0:
+                continue
+            positions = (
+                [0]
+                if take == 1
+                else [round(i * (len(group) - 1) / (take - 1)) for i in range(take)]
+            )
+            sampled.extend(group[pos] for pos in positions)
+
         extra = [
             RetrievedEvidence(chunk=c, score=0.04, polarity="support", dense_score=0.9, lexical_overlap=0.5)
             for c in sampled
-            if c.chunk_id not in seen
         ]
-        return (front + extra)[:max_chunks]
+        return front + extra
 
     def retrieve_dual_polarity(
         self,

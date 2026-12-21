@@ -844,16 +844,20 @@ class FreeWebFallback:
                     "returned no verified record."
                 )
         else:
-            primary_fns = (
-                self._search_bing_rss,
-                self._search_github_users,
-                self._search_duckduckgo_html,
-                self._search_wikipedia,
-                self._search_duckduckgo,
-                self._search_wikidata,
-                self._search_google_news_rss,
-                self._search_openalex,
-            )
+            primary_fns = [
+                self._search_bing_rss, self._search_duckduckgo_html,
+                self._search_wikipedia, self._search_duckduckgo, self._search_wikidata,
+            ]
+            # A person-search request may name another profile platform while
+            # GitHub still provides a useful public identity match.
+            if re.search(r"\b(?:github|linkedin)\b", rel_query, re.I):
+                primary_fns.append(self._search_github_users)
+            if re.search(r"\b(?:latest|news|today|recent|current|202[0-9])\b", rel_query, re.I):
+                primary_fns.append(self._search_google_news_rss)
+            research_query = bool(re.search(r"\b(?:paper|papers|study|studies|research|scholarly|journal|arxiv)\b", rel_query, re.I))
+            us_rules_query = bool(re.search(r"\b(?:federal register|US regulation|U.S. regulation)\b", rel_query, re.I))
+            if research_query:
+                primary_fns.append(self._search_openalex)
             overall_budget = min(max(float(self.timeout_sec) * 1.8, 3.0), 14.0)
             executor = concurrent.futures.ThreadPoolExecutor(max_workers=len(primary_fns))
             try:
@@ -884,8 +888,8 @@ class FreeWebFallback:
             finally:
                 executor.shutdown(wait=False, cancel_futures=True)
 
-            if len(records) < self.max_results:
-                secondary_fns = (self._search_arxiv, self._search_federal_register)
+            if len(records) < self.max_results and (research_query or us_rules_query):
+                secondary_fns = ([self._search_arxiv] if research_query else []) + ([self._search_federal_register] if us_rules_query else [])
                 sec_budget = min(overall_budget, 3.5)
                 sec_exec = concurrent.futures.ThreadPoolExecutor(max_workers=len(secondary_fns))
                 try:
@@ -952,6 +956,34 @@ class FreeWebFallback:
             for rec, _ in sorted(relevant, key=lambda item: item[1], reverse=True)
         ]
         ranked = _corroborate_records(ranked_raw)[: self.max_results]
+        # Expand a few public web results when search snippets omit the requested detail.
+        if self.fetcher is default_raw_fetcher:
+            from src.web_excerpts import page_excerpt
+            from dataclasses import replace
+            candidates = [(i, rec) for i, rec in enumerate(ranked[:3])
+                          if rec.provider in ("BingWebRSS", "DuckDuckGoWeb", "Wikipedia")]
+            expanded = list(ranked)
+            if candidates:
+                pool = concurrent.futures.ThreadPoolExecutor(max_workers=len(candidates))
+                futures = {pool.submit(page_excerpt, rec.url, rel_query, min(self.timeout_sec, 5)): (i, rec)
+                           for i, rec in candidates}
+                done, pending = concurrent.futures.wait(futures, timeout=min(self.timeout_sec, 5) + 1)
+                for future in done:
+                    i, rec = futures[future]
+                    try:
+                        clean, accepted = sanitize_web_text(future.result())
+                        if accepted and clean:
+                            expanded[i] = replace(rec, chunk=replace(rec.chunk, text=rec.chunk.text[:250] + " " + clean))
+                    except (OSError, ValueError):
+                        pass
+                for future in pending:
+                    future.cancel()
+                pool.shutdown(wait=False, cancel_futures=True)
+            ranked = expanded
+            query_terms = content_keywords(rel_query) - WEB_QUERY_NOISE_WORDS
+            ranked.sort(key=lambda rec: _web_relevance_score(rec, rel_query) +
+                        0.18 * len(query_terms & content_keywords(rec.chunk.title)), reverse=True)
+
         evidence = [
             RetrievedEvidence(
                 chunk=rec.chunk,

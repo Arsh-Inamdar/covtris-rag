@@ -3,21 +3,26 @@
 from __future__ import annotations
 
 import json
+import hashlib
 import math
+import os
 import re
+import tempfile
 import threading
 from collections import Counter
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Dict, List, Optional, Sequence, Tuple
 
+from src.embedding_tasks import embedding_task_prefixes, prepare_embedding_inputs
 from src.llm_client import LLMBackend
 
 
 TOKEN_RE = re.compile(r"[a-z0-9]+")
 SURFACE_TOKEN_RE = re.compile(r"[A-Za-z0-9\-/\.]+")
 TEMPORAL_STALE_RE = re.compile(
-    r"\b(?:latest|current|currently|today|recent|recently|now|2025|2026|2027)\b",
+    r"\b(?:latest|newest|up[- ]to[- ]date|current|currently|today|recent|recently|now|"
+    r"this\s+(?:week|month|year)|as\s+of)\b|\b20\d{2}\b",
     re.IGNORECASE,
 )
 RERANK_STOPWORDS = {
@@ -209,6 +214,7 @@ class HybridDualPolarityRetriever:
         self.embedder = embedder
         self.rrf_k = rrf_k
         self.cache_path = Path(cache_path) if cache_path else None
+        self._document_embedding_prefix, self._query_embedding_prefix = embedding_task_prefixes(embedder)
 
         self._doc_tokens: List[List[str]] = [
             tokenize(f"{c.article} {c.title} {c.clause_type} {c.text}") for c in chunks
@@ -239,35 +245,103 @@ class HybridDualPolarityRetriever:
         }
 
     def _load_or_build_embeddings(self) -> List[List[float]]:
-        texts = [f"{c.article} - {c.title} ({c.clause_type}): {c.text}" for c in self.chunks]
+        raw_texts = [f"{c.article} - {c.title} ({c.clause_type}): {c.text}" for c in self.chunks]
+        texts = prepare_embedding_inputs(self.embedder, raw_texts, "document")
         embed_id = getattr(self.embedder, "embed_model", type(self.embedder).__name__)
+        embedding_input_fingerprint = hashlib.sha256(
+            json.dumps(
+                {
+                    "chunks": [
+                        [c.chunk_id, c.article, c.title, c.clause_type, c.text]
+                        for c in self.chunks
+                    ],
+                    "document_prefix": self._document_embedding_prefix,
+                    "query_prefix": self._query_embedding_prefix,
+                },
+                ensure_ascii=False,
+                sort_keys=True,
+                separators=(",", ":"),
+            ).encode("utf-8")
+        ).hexdigest()
         if self.cache_path and self.cache_path.exists():
             try:
                 cached = json.loads(self.cache_path.read_text(encoding="utf-8"))
                 if (
                     isinstance(cached, dict)
+                    and cached.get("schema_version") == 2
                     and cached.get("chunk_ids") == [c.chunk_id for c in self.chunks]
                     and cached.get("embed_model", embed_id) == embed_id
-                    and len(cached.get("embeddings", [])) == len(self.chunks)
+                    and cached.get("corpus_sha256") == embedding_input_fingerprint
+                    and isinstance(cached.get("embeddings"), list)
+                    and len(cached["embeddings"]) == len(self.chunks)
                 ):
-                    return cached["embeddings"]
-            except (json.JSONDecodeError, OSError):
+                    vectors = cached["embeddings"]
+                    dimension = len(vectors[0]) if vectors else 0
+                    if dimension and all(
+                        isinstance(vector, list)
+                        and len(vector) == dimension
+                        and all(math.isfinite(float(value)) for value in vector)
+                        for vector in vectors
+                    ):
+                        return [[float(value) for value in vector] for vector in vectors]
+            except (json.JSONDecodeError, OSError, TypeError, ValueError, KeyError):
                 pass
 
-        embeddings = self.embedder.embed(texts)
+        embeddings = self._validate_embeddings(self.embedder.embed(texts), len(texts))
         if self.cache_path:
             self.cache_path.parent.mkdir(parents=True, exist_ok=True)
-            self.cache_path.write_text(
-                json.dumps(
-                    {
-                        "chunk_ids": [c.chunk_id for c in self.chunks],
-                        "embed_model": embed_id,
-                        "embeddings": embeddings,
-                    }
-                ),
-                encoding="utf-8",
+            payload = json.dumps(
+                {
+                    "schema_version": 2,
+                    "chunk_ids": [c.chunk_id for c in self.chunks],
+                    "embed_model": embed_id,
+                    "corpus_sha256": embedding_input_fingerprint,
+                    "document_prefix": self._document_embedding_prefix,
+                    "query_prefix": self._query_embedding_prefix,
+                    "embedding_dimension": len(embeddings[0]) if embeddings else 0,
+                    "embeddings": embeddings,
+                },
+                separators=(",", ":"),
             )
+            fd, temp_name = tempfile.mkstemp(
+                prefix=f".{self.cache_path.name}.",
+                suffix=".tmp",
+                dir=str(self.cache_path.parent),
+            )
+            try:
+                with os.fdopen(fd, "w", encoding="utf-8") as stream:
+                    stream.write(payload)
+                    stream.flush()
+                    os.fsync(stream.fileno())
+                os.replace(temp_name, self.cache_path)
+            except BaseException:
+                try:
+                    os.unlink(temp_name)
+                except OSError:
+                    pass
+                raise
         return embeddings
+
+    @staticmethod
+    def _validate_embeddings(vectors: List[List[float]], expected_count: int) -> List[List[float]]:
+        if len(vectors) != expected_count:
+            raise ValueError(
+                f"Embedder returned {len(vectors)} vectors for {expected_count} texts."
+            )
+        dimension = len(vectors[0]) if vectors else 0
+        if expected_count and dimension == 0:
+            raise ValueError("Embedder returned an empty embedding vector.")
+        cleaned: List[List[float]] = []
+        for index, vector in enumerate(vectors):
+            if len(vector) != dimension:
+                raise ValueError(
+                    f"Embedding {index} has dimension {len(vector)}; expected {dimension}."
+                )
+            row = [float(value) for value in vector]
+            if not all(math.isfinite(value) for value in row):
+                raise ValueError(f"Embedding {index} contains a non-finite value.")
+            cleaned.append(row)
+        return cleaned
 
     def _bm25_scores(self, query: str, k1: float = 1.5, b: float = 0.75) -> List[Tuple[int, float]]:
         q_tokens = tokenize(query)
@@ -299,7 +373,11 @@ class HybridDualPolarityRetriever:
                     seen.add(qs)
         if not clean:
             return
-        vecs = self.embedder.embed(clean)
+        query_inputs = prepare_embedding_inputs(self.embedder, clean, "query")
+        vecs = self._validate_embeddings(self.embedder.embed(query_inputs), len(clean))
+        expected_dim = len(self._embeddings[0]) if self._embeddings else 0
+        if expected_dim and any(len(vector) != expected_dim for vector in vecs):
+            raise ValueError("Query embedding dimension does not match the indexed corpus.")
         with lock:
             if len(cache) > 256:
                 cache.clear()
@@ -314,7 +392,12 @@ class HybridDualPolarityRetriever:
             hit = cache.get(qs)
             if hit is not None:
                 return hit
-        vec = self.embedder.embed([qs])[0]
+        query_input = prepare_embedding_inputs(self.embedder, [qs], "query")
+        vecs = self._validate_embeddings(self.embedder.embed(query_input), 1)
+        vec = vecs[0]
+        expected_dim = len(self._embeddings[0]) if self._embeddings else 0
+        if expected_dim and len(vec) != expected_dim:
+            raise ValueError("Query embedding dimension does not match the indexed corpus.")
         with lock:
             if len(cache) > 256:
                 cache.clear()
@@ -346,6 +429,38 @@ class HybridDualPolarityRetriever:
                     lexical_overlap=overlap,
                 )
             )
+        return results
+
+    def retrieve_bm25_only(self, query: str, top_k: int = 4) -> List[RetrievedEvidence]:
+        """Return a lexical-only Okapi BM25 ranking without dense or RRF signals."""
+        if not self.chunks or top_k <= 0:
+            return []
+        ranked = self._bm25_scores(query)
+        max_score = max((score for _, score in ranked), default=0.0)
+        if max_score <= 0.0:
+            return []
+        query_keywords = content_keywords(query)
+        results: List[RetrievedEvidence] = []
+        for index, raw_score in ranked:
+            if raw_score <= 0.0:
+                continue
+            doc_keywords = self._doc_keywords[index]
+            overlap = (
+                len(query_keywords & doc_keywords) / max(len(query_keywords), 1)
+                if query_keywords
+                else 0.0
+            )
+            results.append(
+                RetrievedEvidence(
+                    chunk=self.chunks[index],
+                    score=raw_score / max_score,
+                    polarity="support",
+                    dense_score=0.0,
+                    lexical_overlap=overlap,
+                )
+            )
+            if len(results) >= top_k:
+                break
         return results
 
     def retrieve_single(self, query: str, top_k: int = 4, polarity: str = "support") -> List[RetrievedEvidence]:
