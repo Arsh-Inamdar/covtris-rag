@@ -10,7 +10,7 @@ Set the following variables in the first cell before running when needed.
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
-| `COVTRIS_PROJECT_REF` | `codex/covtris-rag-engineering-20261216` | Git branch to clone |
+| `COVTRIS_PROJECT_REF` | `main` | Git branch to clone |
 | `COVTRIS_PROJECT_INPUT_DIR` | `/kaggle/input/covtris-rag-project` | Optional attached checkout |
 | `COVTRIS_DUAL_LIMIT` | `0` | Full split, or a positive number of leading cases |
 | `COVTRIS_DUAL_MINUTES` | `120` | Evaluation deadline per worker |
