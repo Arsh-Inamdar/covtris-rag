@@ -1,0 +1,39 @@
+{
+  "revision": "682998e07e7c04f848e9c0525729e1b2097bba67",
+  "checks": [
+    {
+      "check": "test_current_information.py",
+      "passed": true
+    },
+    {
+      "check": "test_live_charts.py",
+      "passed": true
+    },
+    {
+      "check": "test_general_answers.py",
+      "passed": true
+    },
+    {
+      "check": "test_rag_answer_quality.py",
+      "passed": true
+    }
+  ],
+  "model_status": "completed",
+  "model_summary": {
+    "cases": 4,
+    "errors": 0,
+    "retrieval_recall_n": 4,
+    "retrieval_recall_mean": 1.0,
+    "term_coverage_n": 4,
+    "term_coverage_mean": 1.0,
+    "citation_recall_n": 4,
+    "citation_recall_mean": 1.0,
+    "decision_n": 4,
+    "decision_accuracy": 1.0,
+    "decision_accuracy_all_attempts": 1.0,
+    "latency_p50_seconds": 11.750499999999999,
+    "latency_p95_seconds": 16.224,
+    "limitations": "Synthetic smoke cases. Term coverage is lexical, not factual accuracy. Decision accuracy uses authored labels and does not assess individual claims."
+  },
+  "scope": "diagnostic smoke checks"
+}

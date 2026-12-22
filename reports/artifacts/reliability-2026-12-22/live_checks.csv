@@ -1,0 +1,20 @@
+query,decision,tier,answer,error,seconds
+How should I configure workspace settings?,ANSWER,workspace,"For **Evaluation workspace**, the active model is **qwen3:4b**. These are the settings loaded by the running server.
+
+- **Workspace name:** Evaluation workspace. This is a label and does not change answer quality.
+- **Absolute local folder:** `/kaggle/working/covtris-reliability-results`. Choose a writable folder with enough free space. Existing data is not moved automatically.
+- **Context tokens:** **8,192**. This covers the prompt, conversation and retrieved passages. Higher values can use more memory and time.
+- **Maximum output tokens:** **4,096**. The current base response budget is **768 tokens**. The answer planner may adjust it for the request, but the ceiling does not force a longer answer.
+- **Web search by default:** **On**. Enable it for current facts and check the cited sources.
+
+Your current **8,192 context / 4,096 output ceiling** is a starting point for qwen3:4b. If responses are slow or memory is limited, reduce the context first. For long documents, increase it only if the model and device can support it. Ask for the detail or word count you need. Settings changes take effect after the server restarts.",,0.001
+Who is the current prime minister of Canada?,ANSWER,web_fallback,"As of December 18, 2026, the prime minister of Canada is Mark Carney. [PM Lawrence Wong at the Official Dinner Hosted by Canada PM Mark Carne](https://news.google.com/rss/articles/CBMirgFBVV95cUxQbHpWOVZYd1FCUmtZU2xWd1NfSUIzZzMzZlU2aGtvODJWeW1EQmYtUlp0ZXR6bFRITko0QWVxOUxweWdRaXFkRkU4Q3ROWUpkMzR3Vmc4ZVdUcHlXM0tDMU9MSUJNQmVsZWstX05ib2piaVhPNE1QU3R1ZlN0c3g5RUlqU3l6TjFoSWpRYkF1LTFjN2xjVmkwNE5POHlEMHpyMGstLVVDRXIwVldRU0E?oc=5)",,1.501
+What online games are currently trending?,ANSWER,web_fallback,"Steam's [most-played chart](https://store.steampowered.com/charts/mostplayed), dated December 21, 2026, shows these online multiplayer games.
+
+The listed games rose in chart rank compared with the previous week.
+
+- [War Thunder](https://store.steampowered.com/app/236390/) — #10, previously #13.
+- [Tom Clancy's Rainbow Six Siege](https://store.steampowered.com/app/359550/) — #11, previously #12.
+- [Marvel Rivals](https://store.steampowered.com/app/2767030/) — #12, previously #17.
+
+This covers Steam's chart only. It does not establish popularity on consoles or mobile.",,0.579
