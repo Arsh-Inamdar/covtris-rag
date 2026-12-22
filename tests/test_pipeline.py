@@ -57,6 +57,7 @@ from src.pdf_store import (
     is_pdf_metadata_intent,
 )
 from src.pipeline import (
+    UNIVERSAL_ASSISTANT_PROMPT,
     BaselineHybridRAG,
     COVTRISRAG,
     ConfidenceThresholdRAG,
@@ -877,7 +878,7 @@ class TestPRISMRAG(unittest.TestCase):
             low = sys_p.lower()
             if "domain-neutral evidence verifier" in low:
                 return json.dumps({"corpus_covers_question": False, "checks": []})
-            if "modern ai assistant" in low:
+            if sys_p.startswith(UNIVERSAL_ASSISTANT_PROMPT):
                 return "MrBeast (Jimmy Donaldson) is a widely known American YouTuber and philanthropist."
             return build_deterministic_mock_backend().chat(sys_p, usr_p, json_mode)
 
@@ -1136,13 +1137,13 @@ class TestPRISMRAG(unittest.TestCase):
                             "falsify_queries": [],
                         }
                     )
-                if "modern ai assistant" in low:
+                if sys_p.startswith(UNIVERSAL_ASSISTANT_PROMPT):
                     return "From general background knowledge: dark matter makes up roughly 27% of the universe."
                 return "ABSTAIN: No supporting evidence was retrieved."
 
             def stream_handler(sys_p: str, usr_p: str):
                 low = sys_p.lower()
-                if "modern ai assistant" in low:
+                if sys_p.startswith(UNIVERSAL_ASSISTANT_PROMPT):
                     yield "From general background knowledge: dark matter makes up roughly 27% of the universe."
                     return
                 if "grounded verification assistant" in low:
@@ -1173,7 +1174,7 @@ class TestPRISMRAG(unittest.TestCase):
                 buf_strict = io.StringIO()
                 with redirect_stdout(buf_strict):
                     cli_run.run_single_cli_query(
-                        "What is the top-secret Project Orion launch code?",
+                        "What is dark matter?",
                         assistant_fallback=False,
                     )
                 out_strict = buf_strict.getvalue()
@@ -1185,7 +1186,7 @@ class TestPRISMRAG(unittest.TestCase):
                 buf_assist = io.StringIO()
                 with redirect_stdout(buf_assist):
                     cli_run.run_single_cli_query(
-                        "What is the top-secret Project Orion launch code?",
+                        "What is dark matter?",
                         assistant_fallback=True,
                     )
                 out_assist = buf_assist.getvalue()

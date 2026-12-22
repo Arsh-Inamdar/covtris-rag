@@ -21,7 +21,8 @@ class WorkspaceHTTPTests(unittest.TestCase):
                         output_tokens=4096, web_enabled=False)
         with patch("src.web_ui.load_settings", return_value=settings):
             cls.state = AppState("mock", LegalRAGConfig(
-                vector_db_backend="sqlite", pdf_db_path=str(root / "pdf.db"),
+                num_ctx=8192, max_num_ctx_limit=8192, max_output_tokens_limit=4096,
+                enable_web_fallback=False, vector_db_backend="sqlite", pdf_db_path=str(root / "pdf.db"),
                 chat_db_path=str(root / "chat.db"), qdrant_path=str(root / "qdrant")))
         cls.state.settings_path = root / "settings.json"
         cls.server = _COVTRISHTTPServer(("127.0.0.1", 0), make_handler(cls.state))
@@ -56,7 +57,7 @@ class WorkspaceHTTPTests(unittest.TestCase):
             "query": "How can I make workspace settings better for answers?"}))
         self.assertIn("8,192", advice["answer"])
         self.assertIn("4,096", advice["answer"])
-        self.assertIn("Web search by default:** Off", advice["answer"])
+        self.assertIn("Web search by default:** **Off**", advice["answer"])
 
     def test_search_saved_message_content(self):
         self.request("/api/query", {"query": "Create a goal to observe a silver telescope",

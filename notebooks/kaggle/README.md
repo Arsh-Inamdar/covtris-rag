@@ -36,3 +36,11 @@ Freeze model and evaluation settings using validation before testing. The origin
 - `covtris_quality_smoke.ipynb` runs a small synthetic answer-quality regression set.
 
 The dataset is author-curated and related cases cross the current validation/test split. Report results as exploratory. Retrieval metrics exclude cases without evidence annotations. Concurrent latency includes contention. Review the underlying answers and obtain independent annotations before making publication claims.
+
+## Recorded results
+
+- [Validation](../../reports/kaggle-validation-2026-12-22.md) covers 30 cases across ten configurations.
+- [Stratified test](../../reports/kaggle-test-2026-12-22.md) covers 48 selected cases across ten configurations.
+- [Answer reliability](../../reports/kaggle-reliability-2026-12-22.md) covers four synthetic model cases and three live checks on a later revision.
+
+Each report links to its saved archive and tables. Compare results using the recorded revision, model and selection. The runs have different scopes and do not establish claim-level accuracy.

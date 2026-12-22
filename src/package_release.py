@@ -8,7 +8,9 @@ from zipfile import ZIP_DEFLATED, ZipFile
 ROOT = Path(__file__).resolve().parents[1]
 FILES = (
     "README.md", "LICENSE", "pyproject.toml",
-    "docs/architecture.md", "docs/research-methods.md",
+    "docs/architecture.md", "docs/research-methods.md", "docs/local-setup.md",
+    "research/README.md", "research/manuscript.tex", "research/references.bib",
+    "reports/kaggle-test-2026-12-22.md", "reports/kaggle-reliability-2026-12-22.md",
     "reports/kaggle-validation-progress-2026-12-21.md", "reports/kaggle-validation-2026-12-22.md",
     "reports/answer-reliability-2026-12-22.md", "tests/test_combined_reporting.py",
     "reports/artifacts/validation-2026-12-22/combined_confusion_matrices.csv",
@@ -33,14 +35,22 @@ FILES = (
 
 
 def release_files(root: Path):
+    seen = set()
     for name in FILES:
         path = root / name
         if not path.is_file():
             raise FileNotFoundError(name)
+        seen.add(path)
         yield path
-    for folder in ("src", "eval", "benchmarks"):
+    for folder in ("src", "eval", "benchmarks", "tests"):
         for path in sorted((root / folder).rglob("*.py")):
-            if "__pycache__" not in path.parts:
+            if "__pycache__" not in path.parts and path not in seen:
+                seen.add(path)
+                yield path
+    for folder in ("validation-2026-12-22", "test-2026-12-22", "reliability-2026-12-22"):
+        for path in sorted((root / "reports" / "artifacts" / folder).rglob("*")):
+            if path.is_file() and path not in seen:
+                seen.add(path)
                 yield path
 
 

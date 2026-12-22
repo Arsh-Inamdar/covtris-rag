@@ -1,13 +1,17 @@
 # Architecture
 
-## Application
+## Application flow
 
-The local web workspace and CLI use a shared pipeline. Query analysis determines whether to use conversation context, uploaded documents, the local corpus, model knowledge or live web results. Grounded answers use retrieved evidence and a coverage-first decision policy. The interface exposes sources and labels unverified general responses.
+The browser workspace and command-line interface share the COVTRIS pipeline. Query analysis selects a route using the question and available conversation or document context. Routes include local workspace guidance, document answers, corpus retrieval, live sources and labeled general responses.
 
-## Retrieval and verification
+## Retrieval and decisions
 
-The retriever combines lexical and dense rankings with reciprocal rank fusion. Supporting and counter-evidence queries supply the verifier with complementary passages. The verifier can answer, correct a false premise or abstain when evidence is insufficient. These decisions depend on model and retrieval quality.
+The retriever combines lexical and dense rankings using reciprocal rank fusion. Supporting and counter-evidence queries provide passages for coverage checks. The verifier can answer, correct a supported false premise or abstain. Source labels and citations help readers inspect the basis of a response. Retrieval and model errors can still affect the result.
 
-## Storage and evaluation
+## Workspace and storage
 
-Local storage holds conversations, document metadata and vector indexes. The application supports embedded Qdrant and SQLite-backed workflows. The benchmark runner uses versioned data and records per-query results and configuration metadata. The two-GPU runner combines worker records into cross-system reports.
+The workspace stores conversation history, uploaded documents and goals locally. The selected folder determines where future data is written. Workspace settings take effect after restarting the server. The application uses SQLite and an embedded vector store for local records and document retrieval.
+
+## Evaluation
+
+The benchmark runner records decisions, answers, evidence identifiers and timing. Two workers can evaluate different configurations on the same selected cases. Combined reports include metrics, confusion matrices, paired comparisons, plots and run metadata. See [research methods](research-methods.md) for the interpretation of these measures.

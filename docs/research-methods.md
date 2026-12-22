@@ -2,7 +2,7 @@
 
 ## Evaluation design
 
-The v2 corpus contains 36 chunks and the evaluation set contains 150 author-curated questions. The validation split contains 30 cases. The runner compares five baselines, four ablations and the full COVTRIS-RAG configuration. Both workers use the same selected cases, model settings and seed. Each worker runs a different set of configurations on its assigned GPU.
+The v2 corpus contains 36 chunks and the evaluation set contains 150 author-curated questions. The validation split contains 30 cases. The recorded stratified test uses 48 cases across four domains. The runner compares five baselines, four ablations and the full COVTRIS-RAG configuration. Both workers use the same selected cases, model settings and seed. Each worker runs a different set of configurations on its assigned GPU.
 
 ## Output and interpretation
 
@@ -17,3 +17,9 @@ Fifteen non-empty question groups cross the existing validation/test boundary, c
 ## Stratified test evaluation
 
 The test notebook selects 48 cases across four specified domains, with four cases per decision category in each domain. The two workers run concurrently with a 150-minute evaluation deadline per worker. Model loading and export add time. The sample and settings are recorded in selection.json. The original test split has been examined previously and overlaps related validation groups, so the results remain exploratory.
+
+## Recorded runs
+
+The [validation report](../reports/kaggle-validation-2026-12-22.md) and [stratified test report](../reports/kaggle-test-2026-12-22.md) link to the complete archives, tables and figures. The full system agreed with 28 of 30 validation labels and 42 of 48 selected test labels. The claim-audit ablation tied the full system on both samples.
+
+The [answer reliability run](../reports/kaggle-reliability-2026-12-22.md) used a later revision. It passed four regression groups and completed four synthetic model cases and three live checks. These checks do not establish general factual accuracy. Keep their results separate from the earlier stratified test.
