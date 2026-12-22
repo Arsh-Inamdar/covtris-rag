@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="660" height="390" viewBox="0 0 660 390">
+<rect width="100%" height="100%" fill="#ffffff"/>
+<style>text{font-family:Arial,Helvetica,sans-serif;fill:#24303c}.title{font-size:22px;font-weight:700}.label{font-size:13px}.small{font-size:11px}.grid{stroke:#d9e0e5;stroke-width:1}.axis{stroke:#65727c;stroke-width:1.2}</style>
+<text x="24" y="32" class="title">Confusion Matrix — P1-COVTRIS-RAG</text>
+<text x="415.0" y="72" text-anchor="middle" class="label">Predicted label</text>
+<text x="28" y="265.0" transform="rotate(-90 28 265.0)" text-anchor="middle" class="label">Expected label</text>
+<text x="305.0" y="88" text-anchor="middle" class="small">Answer</text>
+<text x="415.0" y="88" text-anchor="middle" class="small">Refute premise</text>
+<text x="525.0" y="88" text-anchor="middle" class="small">Abstain</text>
+<text x="236" y="160.0" text-anchor="end" class="small">Answer</text>
+<rect x="250" y="100" width="110" height="110" fill="hsl(174 64% 54%)" stroke="#ffffff" stroke-width="3"/>
+<text x="305.0" y="164.0" text-anchor="middle" style="font-size:24px;font-weight:700">14</text>
+<rect x="360" y="100" width="110" height="110" fill="hsl(174 64% 92%)" stroke="#ffffff" stroke-width="3"/>
+<text x="415.0" y="164.0" text-anchor="middle" style="font-size:24px;font-weight:700">2</text>
+<rect x="470" y="100" width="110" height="110" fill="hsl(174 64% 98%)" stroke="#ffffff" stroke-width="3"/>
+<text x="525.0" y="164.0" text-anchor="middle" style="font-size:24px;font-weight:700">0</text>
+<text x="236" y="270.0" text-anchor="end" class="small">Refute premise</text>
+<rect x="250" y="210" width="110" height="110" fill="hsl(174 64% 98%)" stroke="#ffffff" stroke-width="3"/>
+<text x="305.0" y="274.0" text-anchor="middle" style="font-size:24px;font-weight:700">0</text>
+<rect x="360" y="210" width="110" height="110" fill="hsl(174 64% 60%)" stroke="#ffffff" stroke-width="3"/>
+<text x="415.0" y="274.0" text-anchor="middle" style="font-size:24px;font-weight:700">12</text>
+<rect x="470" y="210" width="110" height="110" fill="hsl(174 64% 86%)" stroke="#ffffff" stroke-width="3"/>
+<text x="525.0" y="274.0" text-anchor="middle" style="font-size:24px;font-weight:700">4</text>
+<text x="236" y="380.0" text-anchor="end" class="small">Abstain</text>
+<rect x="250" y="320" width="110" height="110" fill="hsl(174 64% 98%)" stroke="#ffffff" stroke-width="3"/>
+<text x="305.0" y="384.0" text-anchor="middle" style="font-size:24px;font-weight:700">0</text>
+<rect x="360" y="320" width="110" height="110" fill="hsl(174 64% 98%)" stroke="#ffffff" stroke-width="3"/>
+<text x="415.0" y="384.0" text-anchor="middle" style="font-size:24px;font-weight:700">0</text>
+<rect x="470" y="320" width="110" height="110" fill="hsl(174 64% 48%)" stroke="#ffffff" stroke-width="3"/>
+<text x="525.0" y="384.0" text-anchor="middle" style="font-size:24px;font-weight:700">16</text>
+</svg>

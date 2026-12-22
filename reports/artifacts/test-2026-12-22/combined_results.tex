@@ -1,0 +1,20 @@
+\begin{table}[t]
+\centering
+\begin{tabular}{lrrr}
+\toprule
+System & N & Accuracy (\%) & Macro F1 \\
+\midrule
+B0-LLMOnly & 48 & 33.3 & 0.167 \\
+B1-BM25 & 48 & 33.3 & 0.167 \\
+TraditionalRAG & 48 & 33.3 & 0.167 \\
+BaselineRAG & 48 & 33.3 & 0.167 \\
+FVA-RAG & 48 & 64.6 & 0.607 \\
+A1-NoDecomposition & 48 & 81.2 & 0.801 \\
+A2-NoCounterEvidence & 48 & 81.2 & 0.807 \\
+A3-NoCoverage & 48 & 79.2 & 0.786 \\
+A4-NoClaimAudit & 48 & 87.5 & 0.874 \\
+P1-COVTRIS-RAG & 48 & 87.5 & 0.874 \\
+\bottomrule
+\end{tabular}
+\caption{Decision metrics for the selected cases.}
+\end{table}

@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="980" height="559" viewBox="0 0 980 559">
+<rect width="100%" height="100%" fill="#ffffff"/>
+<style>text{font-family:Arial,Helvetica,sans-serif;fill:#24303c}.title{font-size:22px;font-weight:700}.label{font-size:13px}.small{font-size:11px}.grid{stroke:#d9e0e5;stroke-width:1}.axis{stroke:#65727c;stroke-width:1.2}</style>
+<text x="24" y="32" class="title">Policy accuracy</text>
+<line x1="210.0" y1="50" x2="210.0" y2="537" class="grid"/>
+<text x="210.0" y="554" text-anchor="middle" class="small">0.0%</text>
+<line x1="341.6" y1="50" x2="341.6" y2="537" class="grid"/>
+<text x="341.6" y="554" text-anchor="middle" class="small">20%</text>
+<line x1="473.2" y1="50" x2="473.2" y2="537" class="grid"/>
+<text x="473.2" y="554" text-anchor="middle" class="small">40%</text>
+<line x1="604.8" y1="50" x2="604.8" y2="537" class="grid"/>
+<text x="604.8" y="554" text-anchor="middle" class="small">60%</text>
+<line x1="736.4" y1="50" x2="736.4" y2="537" class="grid"/>
+<text x="736.4" y="554" text-anchor="middle" class="small">80%</text>
+<line x1="868.0" y1="50" x2="868.0" y2="537" class="grid"/>
+<text x="868.0" y="554" text-anchor="middle" class="small">100%</text>
+<text x="198" y="78" text-anchor="end" class="label">B0-LLMOnly</text>
+<rect x="210" y="62" width="219.33" height="20" rx="3" fill="#147d75"/>
+<text x="437.3" y="77" class="small">33.33%</text>
+<text x="198" y="112" text-anchor="end" class="label">B1-BM25</text>
+<rect x="210" y="96" width="219.33" height="20" rx="3" fill="#4682b4"/>
+<text x="437.3" y="111" class="small">33.33%</text>
+<text x="198" y="146" text-anchor="end" class="label">TraditionalRAG</text>
+<rect x="210" y="130" width="219.33" height="20" rx="3" fill="#d8902f"/>
+<text x="437.3" y="145" class="small">33.33%</text>
+<text x="198" y="180" text-anchor="end" class="label">BaselineRAG</text>
+<rect x="210" y="164" width="219.33" height="20" rx="3" fill="#8257a5"/>
+<text x="437.3" y="179" class="small">33.33%</text>
+<text x="198" y="214" text-anchor="end" class="label">FVA-RAG</text>
+<rect x="210" y="198" width="424.96" height="20" rx="3" fill="#c35b67"/>
+<text x="643.0" y="213" class="small">64.58%</text>
+<text x="198" y="248" text-anchor="end" class="label">A1-NoDecomposition</text>
+<rect x="210" y="232" width="534.62" height="20" rx="3" fill="#147d75"/>
+<text x="752.6" y="247" class="small">81.25%</text>
+<text x="198" y="282" text-anchor="end" class="label">A2-NoCounterEvidence</text>
+<rect x="210" y="266" width="534.62" height="20" rx="3" fill="#4682b4"/>
+<text x="752.6" y="281" class="small">81.25%</text>
+<text x="198" y="316" text-anchor="end" class="label">A3-NoCoverage</text>
+<rect x="210" y="300" width="520.92" height="20" rx="3" fill="#d8902f"/>
+<text x="738.9" y="315" class="small">79.17%</text>
+<text x="198" y="350" text-anchor="end" class="label">A4-NoClaimAudit</text>
+<rect x="210" y="334" width="575.75" height="20" rx="3" fill="#8257a5"/>
+<text x="793.8" y="349" class="small">87.50%</text>
+<text x="198" y="384" text-anchor="end" class="label">P1-COVTRIS-RAG</text>
+<rect x="210" y="368" width="575.75" height="20" rx="3" fill="#c35b67"/>
+<text x="793.8" y="383" class="small">87.50%</text>
+</svg>
