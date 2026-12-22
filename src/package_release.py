@@ -8,7 +8,7 @@ from zipfile import ZIP_DEFLATED, ZipFile
 ROOT = Path(__file__).resolve().parents[1]
 FILES = (
     "README.md", "LICENSE", "pyproject.toml",
-    "docs/architecture.md", "docs/research-methods.md", "docs/publication-notes.md",
+    "docs/architecture.md", "docs/research-methods.md",
     "reports/kaggle-validation-progress-2026-12-21.md", "tests/test_combined_reporting.py",
     "requirements.txt", "setup.ps1", "setup.sh", "start-covtris.cmd",
     "run.py", "web/index.html", "data/multidomain_corpus.json", "data/sample_gdpr.json",

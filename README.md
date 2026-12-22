@@ -42,13 +42,13 @@ See [Kaggle setup](notebooks/kaggle/README.md), [the validation report](reports/
 - `benchmarks/` and `eval/` contain metrics, orchestration and evaluation runners.
 - `data/` contains the versioned corpus and evaluation datasets.
 - `notebooks/kaggle/` contains executable Kaggle notebooks.
-- `research/` contains the manuscript, bibliography and archived drafts.
+- `research/` contains the working manuscript and bibliography.
 - `reports/` contains evaluation reports and research findings.
-- `docs/` contains architecture and publication notes, with earlier project records in `docs/history/`.
+- `docs/` describes the architecture and research methods.
 - `tests/` contains automated checks and `web/` contains the workspace interface.
 
 ## Research limitations
 
 The current dataset is author-curated. Fifteen related question groups cross the validation and test boundary. The prior validation result of 28/30 for P1 is decision agreement, with ties for two ablations. It does not establish claim-level factual accuracy or superiority. Independent annotation, a group-separated split, isolated latency measurements and a frozen test evaluation remain necessary.
 
-The manuscript is a working draft. Review its claims, citations and dataset rights before submission. The repository license retains an unresolved owner placeholder. The rights holder must confirm the intended license before public reuse. See [publication notes](docs/publication-notes.md).
+The manuscript is a working draft. Review its claims, citations and dataset rights before submission. See [LICENSE](LICENSE) for the current terms.
