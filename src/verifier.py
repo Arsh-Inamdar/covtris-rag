@@ -9,7 +9,7 @@ from typing import List, Literal, Optional
 
 from src.decomposer import DecomposedQuery
 from src.llm_client import LLMBackend, extract_json_object
-from src.retriever import RetrievedEvidence
+from src.retriever import RetrievedEvidence, content_keywords
 
 
 PresuppositionStatus = Literal["SUPPORTED", "CONTRADICTED", "INSUFFICIENT"]
@@ -62,6 +62,7 @@ VERIFY_WEB_PROMPT = """You are a strict open-web evidence verifier checking retr
 1. Set "corpus_covers_question" to true if at least one retrieved snippet directly answers or provides verified public facts/profiles for the exact question, person, entity, or domain registration asked about (even when one closed platform like LinkedIn cannot be directly scraped, as long as retrieved snippets verify public details for that exact entity). Set "corpus_covers_question" to false ONLY if snippets are off-topic, tangential, on a different person/acronym/domain, or contain no verifiable facts for the query.
 2. For EACH presupposition, evaluate it strictly against the retrieved snippets ("SUPPORTED", "CONTRADICTED", or "INSUFFICIENT").
 3. Cite exact chunk_ids used.
+4. For a record, official designation, date-sensitive fact, or claim of authority, require a source that actually establishes that claim. A profile or unrelated page mentioning the topic is insufficient. Prefer primary sources and mark coverage false when no snippet establishes the requested fact.
 
 Respond ONLY with valid JSON:
 {
@@ -94,6 +95,53 @@ class VerificationResult:
     max_dense_score: float = 0.0
     max_lexical_overlap: float = 0.0
     disagreement_entropy: float = 0.0
+
+
+_DURATION = re.compile(r"\b(\d+)\s*(hours?|days?|weeks?|months?|years?)\b", re.I)
+_CONTRAST = re.compile(r"\b(?:but|however|instead|rather than|explicitly excludes|except|unless)\b", re.I)
+_OBLIGATION = re.compile(r"\b(?:requires?|mandates?|must|shall|deadline|within)\b", re.I)
+
+
+def reconcile_premise_status(status: str, premise: str, reason: str, cited_text: str) -> str:
+    """Correct a supported verdict when its own cited explanation conflicts on a deadline."""
+    if status != "SUPPORTED" or not cited_text:
+        return status
+    if not (_CONTRAST.search(reason) and _OBLIGATION.search(premise)):
+        return status
+    def durations(text):
+        return {(int(n), unit.lower().rstrip("s")) for n, unit in _DURATION.findall(text)}
+    proposed, cited, explained = durations(premise), durations(cited_text), durations(reason)
+    if len(proposed) == 1 and len(cited) == 1 and proposed.isdisjoint(cited) and cited & explained:
+        return "CONTRADICTED"
+    return status
+
+
+def explicit_deadline_conflict(question: str, evidence: List[RetrievedEvidence]) -> PresuppositionCheck | None:
+    """Check explicit assumed deadlines against a closely matching source."""
+    if not re.match(r"^\s*(?:given that|assuming that|since)\b", question, re.I):
+        return None
+    clause = re.split(r",\s*(?:what|when|why|how|which)\b", question, maxsplit=1, flags=re.I)[0]
+    proposed = {(int(n), unit.lower().rstrip("s")) for n, unit in _DURATION.findall(clause)}
+    if len(proposed) != 1 or not _OBLIGATION.search(clause):
+        return None
+    common = {"given", "assuming", "since", "within", "requires", "require", "mandates", "mandate",
+              "every", "single", "without", "exception", "exceptions", "hours", "days", "weeks"}
+    terms = content_keywords(clause) - common
+    for item in evidence:
+        text = item.chunk.text
+        cited = {(int(n), unit.lower().rstrip("s")) for n, unit in _DURATION.findall(text)}
+        if len(cited) != 1 or not proposed.isdisjoint(cited):
+            continue
+        before, after = next(iter(proposed)), next(iter(cited))
+        if before[1] != after[1] or not re.search(r"\b(?:within|later than|deadline)\b", text, re.I):
+            continue
+        if len(terms & (content_keywords(item.chunk.title + " " + text) - common)) < 3:
+            continue
+        return PresuppositionCheck(
+            presupposition=clause.strip(), status="CONTRADICTED", evidence_ids=[item.chunk.chunk_id],
+            reason=f"The passage gives {after[0]} {after[1]}s, while the stated deadline is {before[0]} {before[1]}s.",
+        )
+    return None
 
 
 def compute_disagreement_entropy(checks: List[PresuppositionCheck]) -> float:
@@ -148,13 +196,18 @@ class BlackBoxConstraintVerifier:
         web_mode: bool = False,
         tier: Optional[VerificationTier] = None,
         allow_fast_pdf_skip: bool = False,
+        enforce_coverage: bool = True,
     ) -> VerificationResult:
         resolved_tier: VerificationTier = tier or ("web" if web_mode else "corpus")
         max_score = max((e.score for e in evidence), default=0.0)
         max_lex = max((e.lexical_overlap for e in evidence), default=0.0)
         max_dense = max((e.dense_score for e in evidence), default=0.0)
 
-        if not evidence or (resolved_tier == "corpus" and max_score < self.min_retrieval_score):
+        if not evidence or (
+            enforce_coverage
+            and resolved_tier == "corpus"
+            and max_score < self.min_retrieval_score
+        ):
             return VerificationResult(
                 decision="ABSTAIN",
                 corpus_covers_question=False,
@@ -166,7 +219,8 @@ class BlackBoxConstraintVerifier:
 
         # Fast-path zero-LLM abstention so unrelated general questions never stick on an uploaded PDF or small corpus
         if (
-            resolved_tier == "corpus"
+            enforce_coverage
+            and resolved_tier == "corpus"
             and max_lex <= self.min_lexical_gate
             and 0.0 < max_dense < self.min_dense_gate
         ):
@@ -180,7 +234,8 @@ class BlackBoxConstraintVerifier:
             )
 
         if (
-            resolved_tier == "pdf"
+            enforce_coverage
+            and resolved_tier == "pdf"
             and allow_fast_pdf_skip
             and max_lex <= 0.0
             and max_dense < 0.58
@@ -192,6 +247,13 @@ class BlackBoxConstraintVerifier:
                 max_retrieval_score=max_score,
                 max_dense_score=max_dense,
                 max_lexical_overlap=max_lex,
+            )
+
+        conflict = explicit_deadline_conflict(decomposed.original_query, evidence)
+        if conflict:
+            return VerificationResult(
+                decision="REFUTE_PREMISE", corpus_covers_question=True, checks=[conflict],
+                max_retrieval_score=max_score, max_dense_score=max_dense, max_lexical_overlap=max_lex,
             )
 
         # Compact chunk snippets (<= 480 chars) cut verifier prefill latency without losing rule/exception facts
@@ -247,16 +309,26 @@ class BlackBoxConstraintVerifier:
             ev_ids = [
                 str(eid) for eid in entry.get("evidence_ids", []) if str(eid) in valid_ids
             ]
+            premise = str(entry.get("presupposition", "")).strip()
+            reason = str(entry.get("reason", "")).strip()
+            cited_text = " ".join(e.chunk.text for e in evidence if e.chunk.chunk_id in ev_ids)
+            if not ev_ids and status_raw in {"SUPPORTED", "CONTRADICTED"}:
+                status_raw = "INSUFFICIENT"
+            status_raw = reconcile_premise_status(status_raw, premise, reason, cited_text)
             checks.append(
                 PresuppositionCheck(
-                    presupposition=str(entry.get("presupposition", "")).strip(),
+                    presupposition=premise,
                     status=status_raw,  # type: ignore[arg-type]
                     evidence_ids=ev_ids,
-                    reason=str(entry.get("reason", "")).strip(),
+                    reason=reason,
                 )
             )
 
-        decision = self._decide_policy(covers, decomposed.presuppositions, checks)
+        decision = self._decide_policy(
+            covers if enforce_coverage else True,
+            decomposed.presuppositions,
+            checks,
+        )
         entropy = compute_disagreement_entropy(checks)
         return VerificationResult(
             decision=decision,
@@ -279,6 +351,6 @@ class BlackBoxConstraintVerifier:
             return "ABSTAIN"
         if any(c.status == "CONTRADICTED" for c in checks):
             return "REFUTE_PREMISE"
-        if presuppositions and checks and all(c.status == "INSUFFICIENT" for c in checks):
+        if presuppositions and (not checks or all(c.status == "INSUFFICIENT" for c in checks)):
             return "ABSTAIN"
         return "ANSWER"

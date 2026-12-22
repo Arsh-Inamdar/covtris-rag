@@ -9,6 +9,7 @@ import math
 import re
 import socket
 import urllib.error
+import urllib.parse
 import urllib.request
 from dataclasses import dataclass
 from typing import Any, Callable, Dict, Iterator, List, Optional, Protocol
@@ -58,7 +59,16 @@ META_SYSTEM_FRAME_RE = re.compile(
     r"user\s+(?:might\s+(?:actually\s+)?(?:want|be\s+asking|need)|seems\s+\w+|did\s+not\s+specify)|"
     r"system\s+prompt|prompt\s+(?:rules?|instructions?)|the\s+instructions?\s+(?:say|says|state|require)|"
     r"(?:my|the)\s+(?:response|answer|task|overview)\s+(?:should|must|will|needs(?:\s+to)?)|output\s+structure|"
-    r"final\s+structure\s*:|opening\s+sentence\s+(?:about|stating)|fits\s+within|citation\s+requirement)\b",
+    r"final\s+structure\s*:|opening\s+sentence\s+(?:about|stating)|fits\s+within|citation\s+requirement|"
+    r"the\s+question\s+(?:seems\s+to\s+be\s+asking|is\s+asking)|"
+    r"according\s+to\s+(?:the\s+)?instructions?|"
+    r"i\s+(?:do\s+not|don't)\s+have\s+(?:the\s+)?(?:actual\s+)?(?:attached|uploaded)\s+(?:files?|documents?)|"
+    r"i\s+(?:need|have)\s+to\s+be\s+careful|"
+    r"the\s+most\s+straightforward\s+(?:approach|way)|"
+    r"i(?:'ll|\s+will)\s+(?:structure|craft|draft)\s+(?:my\s+)?(?:response|answer)|"
+    r"actually\s+rethinking|let\s+me\s+(?:craft|check|re-?read)|"
+    r"i\s+should\s+(?:respond|answer|say|mention)|"
+    r"i\s+need\s+to\s+answer)\b",
     re.IGNORECASE,
 )
 META_PLANNING_OUTLINE_RE = re.compile(
@@ -80,13 +90,13 @@ META_PLANNING_OUTLINE_RE = re.compile(
     re.IGNORECASE,
 )
 META_CONTEXT_INVENTORY_RE = re.compile(
-    r"\b(?:(?:looking|checking|scanning|reviewing|examining|analyzing)\s+(?:at|through|over)?\s*(?:the\s+)?"
-    r"(?:retrieved|provided|live\s+web|above)?\s*(?:evidence|context|passages?|chunks?|snippets?|documents?|sources?|results?)|"
+    r"\b(?:(?:looking|checking|scanning|reviewing|examining|analyzing)\s+(?:at|through|over)?\s*(?:(?:each|these|the)\s+)?"
+    r"(?:retrieved|provided|live\s+web|above)?\s*(?:evidence|context|passages?|chunks?|snippets?|documents?|sources?|results?|pieces?)|"
     r"we\s+are\s+given\s+(?:a|an|one|the|several|some)\s+(?:live\s+web|retrieved|verified|provided)?\s*(?:source|sources|chunk|chunks|passage|passages|context|evidence)|"
     r"(?:check|verify|inspect|review)\s+(?:each|every|all|the)\s+(?:retrieved|provided)?\s*(?:chunks?|passages?|snippets?|sources?|documents?)|"
     r"(?:check|verify)\s+whether\s+(?:the\s+)?(?:retrieved\s+)?(?:corpus|evidence|context|sources?)\s+(?:covers?|supports?|answers?)|"
     r"(?:none|neither|all|several|both)\s+of\s+the\s+(?:retrieved|provided)?\s*"
-    r"(?:evidence|context|passages?|chunks?|snippets?|documents?|sources?)\s+"
+    r"(?:evidence|context|passages?|chunks?|snippets?|documents?|sources?|pieces?)\s+"
     r"(?:mention|mentions|contain|contains|discuss|discusses|show|shows|provide|provides|answer|answers|address|addresses))\b",
     re.IGNORECASE,
 )
@@ -447,12 +457,12 @@ def stream_clean_answer_tokens(token_iter: Iterator[str], raw_chunks_out: List[s
                         if unit_stripped.endswith((":", "because:")) and not unit.endswith("\n\n"):
                             in_meta_list = True
                         continue
-                if emitted_any and is_meta_text(unit) and re.search(
+                if emitted_any and (is_meta_text(unit) or re.search(
                     r"\b(?:step-by-step|let me check|i'll craft|the instructions say|1\.\s*\[|final structure:|"
                     r"best approach would be:|this keeps it helpful|double-checking|should mention that|"
-                    r"the user said|must not make up)\b",
+                    r"the user said|the user is asking|the user wants|must not make up)\b",
                     unit.lower(),
-                ):
+                )):
                     continue
                 clean_tok = _emit(unit)
                 if clean_tok:
@@ -478,13 +488,13 @@ def stream_clean_answer_tokens(token_iter: Iterator[str], raw_chunks_out: List[s
             else:
                 sep = "\n\n" if before else ""
                 buf = f"{before}{sep}{buf[delim_m.end() :].lstrip()}"
-        if buf and (emitted_any or not is_meta_text(buf)):
+        if buf and not is_meta_text(buf):
             clean_tok = _emit(buf)
             if clean_tok:
                 yield clean_tok
     if not emitted_any:
         fallback_clean, _ = split_reasoning_and_final_answer("".join(raw_chunks_out))
-        if fallback_clean:
+        if fallback_clean and not is_meta_text(fallback_clean):
             yield fallback_clean
 
 
@@ -561,13 +571,23 @@ class OllamaClient:
         self.keep_alive = keep_alive
         self.disable_thinking = disable_thinking
         self.timeout_sec = timeout_sec
+        # Local model requests should reach the local service directly even
+        # when the host has a general-purpose HTTP proxy configured.
+        host = urllib.parse.urlsplit(self.base_url).hostname
+        self._local_opener = (urllib.request.build_opener(urllib.request.ProxyHandler({}))
+                              if host in {"localhost", "127.0.0.1", "::1"} else None)
+
+    def _urlopen(self, request, timeout):
+        if self._local_opener is not None:
+            return self._local_opener.open(request, timeout=timeout)
+        return urllib.request.urlopen(request, timeout=timeout)
 
     def ping(self, timeout_sec: int = 5) -> List[str]:
         """Verify Ollama is reachable and return available model names."""
         url = f"{self.base_url}/api/tags"
         req = urllib.request.Request(url, method="GET")
         try:
-            with urllib.request.urlopen(req, timeout=timeout_sec) as resp:
+            with self._urlopen(req, timeout=timeout_sec) as resp:
                 data = json.loads(resp.read().decode("utf-8"))
                 return [m.get("name", "") for m in data.get("models", [])]
         except (urllib.error.URLError, TimeoutError, socket.timeout, OSError) as exc:
@@ -588,10 +608,18 @@ class OllamaClient:
                 method="POST",
             )
             try:
-                with urllib.request.urlopen(req, timeout=self.timeout_sec) as resp:
+                with self._urlopen(req, timeout=self.timeout_sec) as resp:
                     return json.loads(resp.read().decode("utf-8"))
             except urllib.error.HTTPError as exc:
                 body = exc.read().decode("utf-8", errors="replace")
+                if attempt == 0 and exc.code == 500 and "token repeat limit" in body.lower():
+                    # A constrained generation can loop at temperature zero.
+                    # Retry once with a small sampling temperature.
+                    retry_options = dict(payload.get("options") or {})
+                    retry_options["temperature"] = max(0.15, float(retry_options.get("temperature", 0)))
+                    retry_options["repeat_penalty"] = 1.10
+                    data = json.dumps({**payload, "options": retry_options}).encode("utf-8")
+                    continue
                 raise RuntimeError(f"Ollama HTTP {exc.code} at {url}: {body}") from exc
             except (TimeoutError, socket.timeout, http.client.RemoteDisconnected, ConnectionResetError) as exc:
                 last_exc = exc
@@ -629,7 +657,12 @@ class OllamaClient:
         max_tokens: Optional[int] = None,
         num_ctx: Optional[int] = None,
     ) -> Dict[str, Any]:
-        use_stream_thinking = bool(stream and not json_mode and self._supports_native_thinking())
+        # Respect the configured mode on streaming requests too. Previously every
+        # Qwen3 stream force-enabled thinking even when DISABLE_THINKING was true,
+        # which wasted tokens/latency and could leak planning into the answer.
+        use_stream_thinking = bool(
+            stream and not json_mode and self._supports_native_thinking() and not self.disable_thinking
+        )
         num_predict = max_tokens or self.max_tokens
         ctx = num_ctx or self.num_ctx
         if use_stream_thinking:
@@ -681,6 +714,35 @@ class OllamaClient:
         content = response.get("message", {}).get("content", "")
         return strip_thinking(content)
 
+    def chat_json_schema(self, system_prompt: str, user_prompt: str, schema: dict,
+                         max_tokens: int = 800, num_ctx: int = 4096) -> dict:
+        """Request a constrained JSON response from Ollama."""
+        payload = self._build_chat_payload(system_prompt, user_prompt, stream=False,
+                                           max_tokens=max_tokens, num_ctx=num_ctx)
+        payload["format"] = schema
+        response = self._post_json("/api/chat", payload)
+        return extract_json_object(strip_thinking(response.get("message", {}).get("content", "")))
+
+    def generate_structured_answer(
+        self,
+        system_prompt: str,
+        user_prompt: str,
+        max_tokens: Optional[int] = None,
+        num_ctx: Optional[int] = None,
+    ) -> str:
+        """Generate the user-facing answer in a single structured response."""
+        schema = {"type": "object", "properties": {"answer": {"type": "string"}},
+                  "required": ["answer"], "additionalProperties": False}
+        try:
+            result = self.chat_json_schema(
+                system_prompt + "\nReturn the complete user-facing answer in the answer field. Omit drafting notes.",
+                user_prompt, schema, max_tokens=max_tokens or self.max_tokens, num_ctx=num_ctx or self.num_ctx,
+            )
+        except RuntimeError:
+            return ""
+        value = result.get("answer")
+        return value.strip() if isinstance(value, str) else ""
+
     def chat_stream(
         self,
         system_prompt: str,
@@ -708,7 +770,7 @@ class OllamaClient:
         in_think = False
         emitted_chars = 0
         try:
-            with urllib.request.urlopen(req, timeout=self.timeout_sec) as resp:
+            with self._urlopen(req, timeout=self.timeout_sec) as resp:
                 for raw_line in resp:
                     line = raw_line.decode("utf-8", errors="replace").strip()
                     if not line:
@@ -738,7 +800,7 @@ class OllamaClient:
                     headers={"Content-Type": "application/json"},
                     method="POST",
                 )
-                with urllib.request.urlopen(req2, timeout=self.timeout_sec) as resp2:
+                with self._urlopen(req2, timeout=self.timeout_sec) as resp2:
                     for raw_line in resp2:
                         line = raw_line.decode("utf-8", errors="replace").strip()
                         if not line:
@@ -771,7 +833,7 @@ class OllamaClient:
                 headers={"Content-Type": "application/json"},
                 method="POST",
             )
-            with urllib.request.urlopen(req_retry, timeout=self.timeout_sec) as resp_retry:
+            with self._urlopen(req_retry, timeout=self.timeout_sec) as resp_retry:
                 for raw_line in resp_retry:
                     line = raw_line.decode("utf-8", errors="replace").strip()
                     if not line:

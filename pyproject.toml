@@ -11,11 +11,27 @@ requires-python = ">=3.10"
 dependencies = [
     "pypdf>=4.0.0",
     "qdrant-client>=1.12.0",
+    "python-docx>=1.1",
+    "reportlab>=4.0",
+]
+
+[project.optional-dependencies]
+kaggle = [
+    "transformers>=4.51.0,<5.0",
+    "accelerate>=0.34",
+    "bitsandbytes>=0.44; sys_platform == 'linux'",
+]
+dev = [
+    "ruff>=0.8.0",
 ]
 
 [project.scripts]
 covtris-rag = "src.web_ui:main"
 covtris-rag-cli = "run:main"
+covtris-quality = "benchmarks.quality_suite:main"
+
+[tool.setuptools]
+py-modules = ["run"]
 
 [tool.setuptools.packages.find]
-include = ["src*", "eval*"]
+include = ["src*", "eval*", "benchmarks*"]

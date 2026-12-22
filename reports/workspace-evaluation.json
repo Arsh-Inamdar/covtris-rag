@@ -1,0 +1,49 @@
+{
+  "backend": "ollama",
+  "cases": [
+    {
+      "question": "What is your name?",
+      "tier": "assistant_chat",
+      "expected_tier": "assistant_chat",
+      "route_match": true,
+      "keyword_coverage": 1.0,
+      "seconds": 0.002
+    },
+    {
+      "question": "Calculate 23 * 45",
+      "tier": "assistant_chat",
+      "expected_tier": "assistant_chat",
+      "route_match": true,
+      "keyword_coverage": 1.0,
+      "seconds": 0.001
+    },
+    {
+      "question": "Hi whats up",
+      "tier": "assistant_chat",
+      "expected_tier": "assistant_chat",
+      "route_match": true,
+      "keyword_coverage": null,
+      "seconds": 3.072
+    },
+    {
+      "question": "Explain how compost helps garden soil",
+      "tier": "base_corpus",
+      "expected_tier": "base_corpus",
+      "route_match": true,
+      "keyword_coverage": 1.0,
+      "seconds": 21.6
+    },
+    {
+      "question": "What are Newton's three laws of motion?",
+      "tier": "model_knowledge",
+      "expected_tier": "model_knowledge",
+      "route_match": true,
+      "keyword_coverage": 1.0,
+      "seconds": 10.876
+    }
+  ],
+  "route_match_rate": 1,
+  "median_seconds": 3.072,
+  "peak_python_bytes": 253100,
+  "note": "Keyword coverage is not factual accuracy. Memory excludes Ollama and native allocations."
+}
