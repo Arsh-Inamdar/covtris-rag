@@ -1180,6 +1180,7 @@ def main() -> None:
     parser.add_argument("--mode", choices=["mock", "ollama", "transformers"], default="mock")
     parser.add_argument("--dataset", choices=["gdpr", "multidomain", "v2"], default="gdpr")
     parser.add_argument("--split", choices=["all", "val", "test"], default="all")
+    parser.add_argument("--domains", default="", help="Optional comma-separated domain filter")
     parser.add_argument("--suite", choices=["standard", "compare3", "paper", "all"], default="standard")
     parser.add_argument("--model", default=None)
     parser.add_argument("--embed-model", default=None)
@@ -1285,6 +1286,14 @@ def main() -> None:
         cases = [c for c in all_cases if c.get("split", "all") == args.split]
     else:
         cases = list(all_cases)
+    if args.domains:
+        domains = {name.strip() for name in args.domains.split(",") if name.strip()}
+        available = {case.get("domain") for case in all_cases}
+        if not domains or not domains <= available:
+            parser.error("Unknown or empty domain selection.")
+        cases = [case for case in cases if case.get("domain") in domains]
+    if not cases:
+        parser.error("The selection contains no cases.")
     if args.stratified_limit > 0:
         cases = select_stratified_cases(cases, args.stratified_limit)
     elif args.limit > 0:
@@ -1728,6 +1737,7 @@ def main() -> None:
             "retrieval_unlabeled_selected_cases": sum(not bool(case.get("supporting_evidence")) for case in cases),
             "cross_split_pair_ids": _cross_split_pair_ids(all_cases),
             "stratified_limit": args.stratified_limit,
+            "domains": args.domains,
             "model": config.chat_model,
             "model_revision_or_digest": model_revision,
             "embed_model": config.embed_model,

@@ -48,7 +48,11 @@ def build_commands(args, output: Path):
         if args.mode == "transformers":
             command += ["--model", args.model, "--embed-model", args.embed_model]
             command += ["--load-in-4bit"] if args.four_bit else ["--no-load-in-4bit"]
-        if args.limit:
+        if args.domains:
+            command += ["--domains", args.domains]
+        if args.stratified_limit:
+            command += ["--stratified-limit", str(args.stratified_limit)]
+        elif args.limit:
             command += ["--limit", str(args.limit)]
         if args.deadline:
             command += ["--deadline-minutes", str(args.deadline)]
@@ -77,6 +81,8 @@ def collect_metrics(output: Path):
         "model",
         "embed_model",
         "num_ctx",
+        "stratified_limit",
+        "domains",
     ):
         if metadata[0].get(field) != metadata[1].get(field):
             raise ValueError(
@@ -99,7 +105,12 @@ def collect_metrics(output: Path):
             selected_ids.update(
                 str(json.loads(line)["id"]) for line in stream if line.strip()
             )
-    cases = [case for case in all_cases if str(case["id"]) in selected_ids]
+    selection = output / "selection.json"
+    if selection.is_file():
+        planned_ids = set(json.loads(selection.read_text(encoding="utf-8"))["case_ids"])
+    else:
+        planned_ids = selected_ids
+    cases = [case for case in all_cases if str(case["id"]) in planned_ids]
     research = write_combined_research(
         output, cases, seed=int(metadata[0].get("seed", 42))
     )
@@ -139,13 +150,22 @@ def main():
         "--mode", choices=["transformers", "mock"], default="transformers"
     )
     parser.add_argument("--split", choices=["val", "test"], default="val")
+    parser.add_argument(
+        "--domains", default="", help="Comma-separated domains to include"
+    )
     parser.add_argument("--model", default="Qwen/Qwen3-4B-Instruct-2507")
     parser.add_argument(
         "--embed-model", default="sentence-transformers/all-MiniLM-L6-v2"
     )
     parser.add_argument("--num-ctx", type=int, default=4096)
     parser.add_argument("--seed", type=int, default=42)
-    parser.add_argument("--limit", type=int, default=1)
+    selection = parser.add_mutually_exclusive_group()
+    selection.add_argument(
+        "--limit", type=int, default=1, help="Leading cases, 0 for all"
+    )
+    selection.add_argument(
+        "--stratified-limit", type=int, default=0, help="Balanced sample size"
+    )
     parser.add_argument("--deadline", type=int, default=30)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--devices", default="0,1")
@@ -157,10 +177,58 @@ def main():
     devices = args.devices.split(",")
     if len(devices) != 2 or len(set(devices)) != 2 or not all(devices):
         parser.error("--devices needs two distinct visible device identifiers")
-    if args.limit < 0 or args.deadline < 0:
-        parser.error("--limit and --deadline must be nonnegative")
+    if args.limit < 0 or args.stratified_limit < 0 or args.deadline < 0:
+        parser.error("Selection size and deadline must be nonnegative")
     output = args.output.resolve()
     output.mkdir(parents=True, exist_ok=True)
+    from eval.run_eval import select_stratified_cases
+
+    cases = [
+        case
+        for case in json.loads(
+            (ROOT / "data" / "eval_v2.json").read_text(encoding="utf-8")
+        )
+        if case["split"] == args.split
+    ]
+    if args.domains:
+        domains = {name.strip() for name in args.domains.split(",") if name.strip()}
+        available = {
+            case.get("domain")
+            for case in json.loads(
+                (ROOT / "data" / "eval_v2.json").read_text(encoding="utf-8")
+            )
+        }
+        if not domains or not domains <= available:
+            parser.error("Unknown or empty domain selection.")
+        cases = [case for case in cases if case.get("domain") in domains]
+    if not cases:
+        parser.error("The selection contains no cases.")
+    if args.stratified_limit:
+        cases = select_stratified_cases(cases, args.stratified_limit)
+    elif args.limit:
+        cases = cases[: args.limit]
+    manifest = {
+        "split": args.split,
+        "domains": args.domains,
+        "seed": args.seed,
+        "stratified_limit": args.stratified_limit,
+        "leading_limit": 0 if args.stratified_limit else args.limit,
+        "evaluation_deadline_minutes_per_worker": args.deadline,
+        "case_ids": [case["id"] for case in cases],
+    }
+    manifest_path = output / "selection.json"
+    if manifest_path.exists():
+        if (
+            not args.resume
+            or json.loads(manifest_path.read_text(encoding="utf-8")) != manifest
+        ):
+            parser.error(
+                "Existing selection differs or --resume was not supplied. Choose a new output directory."
+            )
+    else:
+        manifest_path.write_text(
+            json.dumps(manifest, indent=2) + chr(10), encoding="utf-8"
+        )
     processes, logs = [], []
     try:
         for i, command in enumerate(build_commands(args, output)):

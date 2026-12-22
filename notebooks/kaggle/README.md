@@ -23,6 +23,12 @@ Set the following variables in the first cell before running when needed.
 
 The leading-case limit is useful for wiring checks and is not a representative sample. Model loading adds time beyond the evaluation deadline. For an offline run, attach the project and model weights and point the variables to their mounted paths. Internet access or a complete set of attached inputs is required for installation and model loading.
 
+## Budgeted test sample
+
+Open `covtris_dual_gpu_test_sample.ipynb` and use **Save & Run All (Commit)** with T4 x2 and Internet. The configuration cell defaults to 48 cases, four selected domains, seed 42 and 150 minutes of evaluation per worker. The two workers run concurrently. Model loading and export add time, so three hours is an estimate. Change `TEST_CASES` and `EVALUATION_MINUTES` before committing if needed. The default selection balances the three decision categories within each selected domain. The ZIP includes `selection.json` with the planned IDs. A deadline-limited result is labeled partial and is saved for inspection.
+
+Freeze model and evaluation settings using validation before testing. The original split has related cases across validation and test, and some test results have already been examined. Treat this sample as exploratory.
+
 ## Other notebooks
 
 - `covtris_rag_benchmark.ipynb` runs the single-device checkpointed benchmark.

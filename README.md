@@ -23,6 +23,8 @@ Open [the two-GPU validation notebook](notebooks/kaggle/covtris_dual_gpu_validat
 
 The default runs all 30 validation cases across ten configurations. A prior run took about 82 minutes on two T4 GPUs. Availability and runtime vary. The committed version includes a ZIP in Output, CSV tables, SVG figures, confusion matrices, paired comparisons, run metadata and a LaTeX table. The notebook also renders selected tables and figures inline.
 
+For the budgeted test, open [the two-GPU test sample](notebooks/kaggle/covtris_dual_gpu_test_sample.ipynb). Its default is 48 stratified cases across four selected domains with a 150-minute evaluation deadline per worker. Model loading and export add time. Use Save & Run All to retain the output. The test remains exploratory because related cases cross the original split.
+
 For a short wiring check set `COVTRIS_DUAL_LIMIT=2` in the setup cell. Set `COVTRIS_DUAL_MINUTES` to change the per-worker deadline. Run the test split only after freezing settings on validation. Set `COVTRIS_DUAL_SPLIT=test` and `COVTRIS_VALIDATION_FROZEN=1` to acknowledge that freeze. Use a new run ID for each run unless resuming the exact configuration.
 
 A local orchestration check needs no GPU or model.
