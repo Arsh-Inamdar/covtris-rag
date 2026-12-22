@@ -9,7 +9,6 @@ Install Python 3.10 or newer, Git, and [Ollama](https://ollama.com/download). St
 ```powershell
 git clone https://github.com/Arsh-Inamdar/covtris-rag.git
 Set-Location covtris-rag
-git switch codex/covtris-rag-engineering-20261216
 .\setup.ps1
 ```
 

@@ -1,7 +1,7 @@
 # COVTRIS-RAG Kaggle validation progress
 
 **Date:** 21 December 2026  
-**Repository revision:** `be620d9` (`codex/covtris-rag-engineering-20261216`)  
+**Repository revision:** `be620d9`
 **Kaggle notebook:** [COVTRIS RAG Two-GPU Validation Pilot](https://www.kaggle.com/code/arshinamdar/covtris-rag-two-gpu-validation-pilot)
 
 ## Goal
