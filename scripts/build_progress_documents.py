@@ -22,8 +22,8 @@ from reportlab.platypus import (
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCES = [
-    ROOT / "reports" / "COVTRIS_RAG_Progress_Report_2026-12-16.md",
-    ROOT / "paper" / "COVTRIS_RAG_Temporary_Research_Paper_2026-12-16.md",
+    ROOT / "docs" / "history" / "project-progress-2026-12-16.md",
+    ROOT / "research" / "working-paper-2026-12-16.md",
 ]
 
 

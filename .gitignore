@@ -21,8 +21,13 @@ reports/qwen_*/
 reports/validation_mock_*/
 reports/dual_gpu_runner_smoke/
 *.log
-paper/*.aux
-paper/*.bbl
-paper/*.blg
-paper/*.out
-paper/*.synctex.gz
+research/*.aux
+research/*.bbl
+research/*.blg
+research/*.out
+research/*.synctex.gz
+
+# Local releases and workstation files
+dist/
+.env.example
+research/MENTOR_PROGRESS_BRIEF.md

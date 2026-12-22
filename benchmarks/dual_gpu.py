@@ -11,6 +11,8 @@ import subprocess
 import sys
 import time
 
+from benchmarks.combined_reporting import write_combined_research
+
 ROOT = Path(__file__).resolve().parents[1]
 GROUPS = (
     "b0,b1,traditional,baseline,fva",
@@ -64,7 +66,18 @@ def collect_metrics(output: Path):
         metadata.append(meta)
         with (folder / "metrics_summary.csv").open(encoding="utf-8", newline="") as f:
             rows.extend(csv.DictReader(f))
-    for field in ("dataset", "split", "corpus_sha256", "eval_sha256", "cases", "mode"):
+    for field in (
+        "dataset",
+        "split",
+        "corpus_sha256",
+        "eval_sha256",
+        "cases",
+        "mode",
+        "seed",
+        "model",
+        "embed_model",
+        "num_ctx",
+    ):
         if metadata[0].get(field) != metadata[1].get(field):
             raise ValueError(
                 f"Worker metadata differs for {field}; inspect individual runs."
@@ -77,7 +90,23 @@ def collect_metrics(output: Path):
         writer = csv.DictWriter(f, fieldnames=list(rows[0]))
         writer.writeheader()
         writer.writerows(rows)
-    complete = not any(m.get("partial_run", True) for m in metadata)
+    all_cases = json.loads((ROOT / "data" / "eval_v2.json").read_text(encoding="utf-8"))
+    selected_ids = set()
+    for i in range(2):
+        with (output / f"worker_{i}" / "results.jsonl").open(
+            encoding="utf-8"
+        ) as stream:
+            selected_ids.update(
+                str(json.loads(line)["id"]) for line in stream if line.strip()
+            )
+    cases = [case for case in all_cases if str(case["id"]) in selected_ids]
+    research = write_combined_research(
+        output, cases, seed=int(metadata[0].get("seed", 42))
+    )
+    complete = (
+        not any(m.get("partial_run", True) for m in metadata)
+        and not research["partial_run"]
+    )
     lines = [
         "# Two-worker benchmark",
         "",
@@ -95,6 +124,7 @@ def collect_metrics(output: Path):
         "",
         "Each worker ran a different set of systems on the same selected cases.",
         "Latency is measured under concurrent execution. Use isolated runs for latency comparisons.",
+        "Combined tables, paired comparisons, LaTeX and SVG figures are in this directory.",
         "Review the individual worker reports and answer claims before drawing conclusions.",
     ]
     (output / "combined_report.md").write_text(

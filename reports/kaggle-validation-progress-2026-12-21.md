@@ -129,3 +129,9 @@ The output directory and ZIP archive were created in the live Kaggle session. A 
 - Packaged release ZIP regression suite: 43 passed.
 - Local Qwen3:4b pilot: 3/3 policy decisions on one answerable, one false-premise, and one insufficient-evidence question; mean 27.36 s, p50 26.33 s, p95 36.99 s.
 - These local checks are separate from the Kaggle Transformers/T4 benchmark and do not establish broad reliability.
+
+## Export and reproducibility update
+
+The repository now combines both worker records before calculating cross-system paired comparisons. It exports combined confusion matrices, retrieval tables, SVG figures and a LaTeX table. The updated notebook renders selected figures and tables inline and archives the full output after execution.
+
+The saved Kaggle version inspected during this update contained the earlier 30-case summary. Its Output Data listing was empty. A Quick Save can finish in seconds without executing the benchmark or preserving the working directory. Use Save & Run All to create a version with downloadable files. The new export path was checked with a local mock run. A fresh Kaggle run is required to verify the updated notebook on hosted GPUs.
