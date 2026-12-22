@@ -31,6 +31,7 @@ Freeze model and evaluation settings using validation before testing. The origin
 
 ## Other notebooks
 
+- `covtris_answer_reliability.ipynb` runs targeted regression checks, live-source checks and a four-case Qwen model smoke run. Enable Internet and a GPU, then use **Save & Run All**. The output includes a diagnostic chart, answers, logs and a ZIP. Live-source availability can vary.
 - `covtris_rag_benchmark.ipynb` runs the single-device checkpointed benchmark.
 - `covtris_quality_smoke.ipynb` runs a small synthetic answer-quality regression set.
 

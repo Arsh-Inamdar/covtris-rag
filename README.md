@@ -31,6 +31,7 @@ The local browser opens when the workspace is ready. The first-run screen sets t
 | [Two-GPU stratified evaluation](notebooks/kaggle/covtris_dual_gpu_evaluation.ipynb) | Evaluate a balanced selection of test cases. |
 | [Single-device benchmark](notebooks/kaggle/covtris_rag_benchmark.ipynb) | Run the checkpointed benchmark on one device. |
 | [Answer quality checks](notebooks/kaggle/covtris_quality_smoke.ipynb) | Run a small synthetic regression set. |
+| [Answer reliability evaluation](notebooks/kaggle/covtris_answer_reliability.ipynb) | Check workspace routing, live sources and four model cases. |
 
 Open [the two-GPU validation notebook](notebooks/kaggle/covtris_dual_gpu_validation.ipynb) in Kaggle. Select T4 x2 when available and enable Internet for the repository and model downloads. Choose **Save & Run All (Commit)** to execute and retain the outputs. **Quick Save** only saves the notebook state and can finish in seconds without running the benchmark or retaining working-directory files.
 

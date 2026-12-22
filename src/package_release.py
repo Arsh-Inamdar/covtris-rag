@@ -28,6 +28,7 @@ FILES = (
     "tests/test_current_information.py", "tests/test_live_charts.py", "tests/test_source_workspace.py", "tests/test_general_answers.py", "tests/test_rag_answer_quality.py",
     "notebooks/kaggle/README.md", "notebooks/kaggle/covtris_quality_smoke.ipynb",
     "notebooks/kaggle/covtris_rag_benchmark.ipynb", "notebooks/kaggle/covtris_dual_gpu_validation.ipynb", "notebooks/kaggle/covtris_dual_gpu_evaluation.ipynb",
+    "notebooks/kaggle/covtris_answer_reliability.ipynb",
 )
 
 
