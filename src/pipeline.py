@@ -7,7 +7,9 @@ import time
 from dataclasses import asdict, dataclass, field
 from typing import Any, Dict, Iterator, List, Literal, Optional
 
-from src.runtime_context import date_answer, date_context, correction_request, is_live_request, relevant_live_source
+from src.runtime_context import (date_answer, date_context, correction_request, is_live_request,
+                                 relevant_live_source, local_now, current_role_answer, ROLE_ANSWER_QUERY)
+from src.live_charts import is_broad_game_trend, steam_game_chart
 from src.claim_auditor import ClaimAuditSummary, audit_answer_claims
 from src.config import LegalRAGConfig
 from src.conversation_context import (
@@ -78,6 +80,10 @@ The excerpts may be samples rather than every page. Say so briefly when the cont
 
 WEB_SYNTHESIS_PROMPT = """Write the answer to the user's question directly.
 Use the supplied web passages for factual claims and cite their exact IDs in square brackets.
+Give the requested fact first. Use only passages that directly support it. Omit commentary
+about how you searched, which passages were less useful, or what a source merely mentions.
+For current facts, respect the passage's date and state the relevant date when useful.
+If sources conflict, explain the uncertainty briefly. Never invent a date or a citation.
 For a requested list, preserve the source's exact item names and give each its own entry. Avoid invented numbers or outcomes. When examples are requested, add a concrete
 hypothetical example for each item and label it as illustrative. If the passages leave a gap,
 state the gap briefly. Start with the answer itself. Do not include drafting notes or analysis."""
@@ -266,6 +272,26 @@ def _serialize_evidence(evidence: List[RetrievedEvidence], web_urls: Optional[Di
     ]
 
 
+def _direct_web_events(system, query, answer, evidence, urls, label, started):
+    elapsed = round((time.perf_counter() - started) * 1000.0, 1)
+    result = RAGResult(
+        system_name=system, query=query, decision="ANSWER", answer=answer,
+        evidence_ids=[e.chunk.chunk_id for e in evidence], decomposed=None,
+        verification=None, latency_ms=elapsed, source_tier="web_fallback",
+        used_web_fallback=True, web_urls=urls, source_label=label,
+    )
+    yield {"type": "evidence", "evidence": _serialize_evidence(evidence, urls),
+           "source_tier": "web_fallback", "source_label": label}
+    yield {"type": "verification", "verification": {
+        "decision": "ANSWER", "source_tier": "web_fallback", "source_label": label,
+        "used_web_fallback": True, "note": "Answer taken from dated source data."}}
+    yield {"type": "token", "text": answer}
+    yield {"type": "final_answer", "answer": answer, "source_label": label, "reasoning": ""}
+    yield {"type": "done", "system": system, "decision": "ANSWER",
+           "source_tier": "web_fallback", "source_label": label, "latency_ms": elapsed,
+           "used_web_fallback": True, "result": result}
+
+
 def _collect_clean_stream(
     llm: LLMBackend,
     system_prompt: str,
@@ -405,6 +431,28 @@ def _cite_web_list_items(answer: str, evidence: list[RetrievedEvidence]) -> str:
                         line = match.group(1) + rest[:end] + f" [{found.chunk.chunk_id}]" + rest[end:]
         lines.append(line)
     return "\n".join(lines)
+
+
+def _link_web_citations(answer: str, evidence: list[RetrievedEvidence], urls: dict[str, str]) -> str:
+    """Turn known web source IDs into usable links in the final answer."""
+    for item in evidence:
+        source_id = item.chunk.chunk_id
+        url = urls.get(source_id, "")
+        if not url.startswith(("https://", "http://")):
+            continue
+        title = item.chunk.title.replace("[", "").replace("]", "")[:70].strip() or source_id
+        answer = re.sub(r"\[" + re.escape(source_id) + r"\](?!\s*\()",
+                        lambda _: f"[{title}]({url})", answer)
+    return answer
+
+
+def _trim_live_source_commentary(answer: str) -> str:
+    """Remove trailing commentary about the search when a direct answer precedes it."""
+    return re.sub(
+        r"(?<=[.!?])\s+(?:This (?:information|answer|fact) (?:can be found|comes from|is based)|"
+        r"Additionally,\s+\[web_|The (?:most direct|best) source (?:is|indicates))[\s\S]*$",
+        "", answer, flags=re.I,
+    ).strip()
 
 def _clean_final_candidate(text: str) -> str:
     """Discard a planning preamble when a distinct answer section follows it."""
@@ -1091,6 +1139,7 @@ class COVTRISRAG:
         self.enable_decomposition = enable_decomposition
         self.enable_coverage = enable_coverage
         self.system_name = system_name
+        self.use_default_web_sources = web_fallback is None
         self.decomposer = PresuppositionDecomposer(llm, max_tokens=self.config.json_max_tokens)
         self.verifier = BlackBoxConstraintVerifier(
             llm=llm,
@@ -1136,6 +1185,21 @@ class COVTRISRAG:
             return
         live_required = is_live_request(query) and not is_explicit_uploaded_doc_reference(query)
         allow_web = self.config.enable_web_fallback if use_web_fallback is None else use_web_fallback
+
+        # Structured chart data can answer a broad live ranking request directly.
+        # If the chart is unavailable, continue through the normal web search.
+        if self.use_default_web_sources and allow_web and live_required and is_broad_game_trend(query, local_now()):
+            yield {"type": "stage", "stage": "web_fallback", "message": "Checking the current Steam chart."}
+            count = re.search(r"\btop\s+(\d+)\b", query, re.I)
+            chart = steam_game_chart(
+                prefer_rising=bool(re.search(r"\b(?:trending|trends?|rising)\b", query, re.I)),
+                limit=int(count.group(1)) if count else 5,
+            )
+            if chart:
+                answer, evidence, urls = chart
+                yield from _direct_web_events(self.system_name, query, answer, evidence, urls,
+                                              "Steam chart · live web", t0)
+                return
 
         history_intent = is_conversation_history_query(query)
         identity_intent = is_identity_question(query)
@@ -1365,6 +1429,20 @@ class COVTRISRAG:
             except TypeError:
                 web_raw, web_urls, web_report = self.web_fallback.search_with_report(search_q)
             yield {"type": "web_report", "report": web_report.to_dict()}
+            if live_required and ROLE_ANSWER_QUERY.fullmatch(query):
+                direct = current_role_answer(query, web_raw, web_urls, local_now())
+                if not direct and self.use_default_web_sources:
+                    role_match = ROLE_ANSWER_QUERY.fullmatch(query)
+                    focused = f"{role_match.group(1)} of {role_match.group(2)} {local_now():%B %Y}"
+                    dated, dated_urls = self.web_fallback.search_dated_news(focused)
+                    direct = current_role_answer(query, dated, dated_urls, local_now())
+                if direct:
+                    answer, direct_evidence, direct_urls = direct
+                    yield from _direct_web_events(self.system_name, query, answer, direct_evidence,
+                                                  direct_urls, "Dated web source", t0)
+                    return
+                # A current officeholder must be explicitly named by a recent source.
+                web_raw = []
             if live_required:
                 web_raw = [item for item in web_raw if relevant_live_source(query, item)]
             if web_raw:
@@ -1991,11 +2069,14 @@ class COVTRISRAG:
                         answer = f"{answer}{note}".strip()
 
         if source_tier == "web_fallback":
+            if live_required:
+                answer = _trim_live_source_commentary(answer)
             answer = _cite_web_list_items(answer, evidence)
+            answer = _link_web_citations(answer, evidence, web_urls)
 
         if source_tier == "web_fallback" and evidence:
             links = []
-            for item in evidence:
+            for item in evidence[:2]:
                 url = web_urls.get(item.chunk.chunk_id)
                 if url and url not in answer:
                     links.append(f"[{item.chunk.title}]({url})")

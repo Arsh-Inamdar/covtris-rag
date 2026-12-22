@@ -265,6 +265,12 @@ class FreeWebFallback:
         self.max_results = max_results
         self.fetcher = fetcher or default_raw_fetcher
 
+    def search_dated_news(self, query: str) -> tuple[List[RetrievedEvidence], Dict[str, str]]:
+        """Return dated news records for an explicit current-officeholder check."""
+        records, _ = self._search_google_news_rss(query)
+        evidence = [RetrievedEvidence(r.chunk, 1.0, "web_fallback") for r in records[:self.max_results]]
+        return evidence, {r.chunk.chunk_id: r.url for r in records[:self.max_results]}
+
     def _fetch_json(self, provider: str, url: str) -> tuple[Optional[Dict | List], ProviderTrace]:
         t0 = time.perf_counter()
         try:

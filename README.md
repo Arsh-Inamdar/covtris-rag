@@ -49,6 +49,8 @@ A local orchestration check needs no GPU or model.
 
 See [Kaggle setup](notebooks/kaggle/README.md), [the completed validation results](reports/kaggle-validation-2026-12-22.md) and [earlier validation report](reports/kaggle-validation-progress-2026-12-21.md), and [research methods](docs/research-methods.md).
 
+See [answer reliability analysis](reports/answer-reliability-2026-12-22.md) for workspace and live-information checks.
+
 ## Project layout
 
 - `src/` contains the application, retrieval, verification, storage and model integrations.

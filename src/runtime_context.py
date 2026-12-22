@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 from datetime import datetime
+from datetime import timezone
+from email.utils import parsedate_to_datetime
 import re
 
 from src.retriever import content_keywords
@@ -76,6 +78,56 @@ def correction_request(query: str, history: list[dict]) -> str | None:
     return None
 
 
+ROLE_ANSWER_QUERY = re.compile(
+    r"\s*who(?:\s+is|['’]s)\s+(?:the\s+)?(?:current\s+)?"
+    r"(prime minister|chief executive officer|ceo|president|mayor|governor)"
+    r"\s+of\s+(?:the\s+)?([A-Za-z][A-Za-z .'-]{1,70}?)\s*[?!.]*\s*", re.I,
+)
+
+
+def current_role_answer(query: str, evidence, urls: dict[str, str], now: datetime | None = None):
+    """Extract an explicitly named officeholder from a recent dated source title."""
+    roles = {
+        "prime minister": ("prime minister", "PM"),
+        "chief executive officer": ("chief executive officer", "CEO"),
+        "ceo": ("chief executive officer", "CEO"),
+        "president": ("president",),
+        "mayor": ("mayor",),
+        "governor": ("governor",),
+    }
+    match = ROLE_ANSWER_QUERY.fullmatch(query or "")
+    if not match:
+        return None
+    role, entity = match.group(1).lower(), match.group(2).strip()
+    aliases = "|".join(re.escape(alias) for alias in roles[role])
+    name = r"([A-Z][a-z]+(?:[-’'][A-Za-z]+)?(?:\s+[A-Z][a-z]+(?:[-’'][A-Za-z]+)?){1,3})"
+    pattern = re.compile(r"(?i:\b" + re.escape(entity) + r"\s+(?:" + aliases + r"))\s+" + name)
+    now = (now or local_now()).astimezone(timezone.utc)
+    found = []
+    for item in evidence:
+        title = item.chunk.title or ""
+        if re.search(r"\b(?:former|ex|incoming|next|future|acting)\s+" + re.escape(entity) + r"\b", title, re.I):
+            continue
+        named = pattern.search(title)
+        published = re.search(r"\bPublished:\s*([^;)]+)", item.chunk.text or "", re.I)
+        url = urls.get(item.chunk.chunk_id, "")
+        if not named or not published or not url.startswith(("https://", "http://")):
+            continue
+        try:
+            date = parsedate_to_datetime(published.group(1).strip()).astimezone(timezone.utc)
+            age = (now - date).total_seconds()
+        except (ValueError, TypeError, OverflowError):
+            continue
+        if 0 <= age <= 14 * 86400:
+            found.append((named.group(1), date, item, url))
+    if not found or len({name.casefold() for name, _, _, _ in found}) != 1:
+        return None
+    person, date, item, url = max(found, key=lambda entry: entry[1])
+    label = "prime minister" if role == "prime minister" else role
+    answer = f"As of {date:%B %d, %Y}, the {label} of {entity} is {person}. [{item.chunk.title[:70]}]({url})"
+    return answer, [item], {item.chunk.chunk_id: url}
+
+
 def relevant_live_source(query: str, item) -> bool:
     def terms(text: str) -> set[str]:
         return {
@@ -96,10 +148,29 @@ def relevant_live_source(query: str, item) -> bool:
         # repeatedly without establishing who currently holds it.
         if re.search(r"\b(?:deputy|former|acting)\s+" + re.escape(role.group()) + r"\b", title, re.I):
             return False
+        entity = re.search(
+            r"\b" + re.escape(role.group()) + r"\s+of\s+(?:the\s+)?(.+?)"
+            r"(?=\s+(?:right now|today|in \d{4}|as of|currently)\b|[?.,!]|$)",
+            query, re.I,
+        )
+        entity_terms = terms(entity.group(1)) if entity else set()
+        entity_pattern = re.escape(entity.group(1).strip()) if entity else ""
+        role_entity = (
+            re.compile(
+                r"\b(?:" + re.escape(role.group()) + r"\s+of\s+(?:the\s+)?" + entity_pattern
+                + r"\b|" + entity_pattern + r"(?:['’]s)?\s+(?:current\s+|incumbent\s+)?"
+                + re.escape(role.group()) + r"\b)", re.I,
+            ) if entity_pattern else None
+        )
         current_year = str(local_now().year)
         statements = re.split(r"(?<=[.!?])\s+|[\r\n]+", raw_source)
         current_statement = any(
-            role_pattern.search(statement) and (
+            role_pattern.search(statement)
+            and not re.search(r"\b(?:former|deputy|ex[- ]|served as)\s*" + re.escape(role.group()) + r"\b", statement, re.I)
+            and entity_terms <= terms(title + " " + statement)
+            and (role_entity is None or role_entity.search(statement)
+                 or (role_entity.search(title) and not re.search(
+                     re.escape(role.group()) + r"\s+of\b", statement, re.I))) and (
                 re.search(r"\b(?:current|currently|incumbent|latest)\b", statement, re.I)
                 or re.search(r"\b" + current_year + r"\b", statement)
             ) for statement in statements

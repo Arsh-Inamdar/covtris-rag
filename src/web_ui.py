@@ -103,7 +103,7 @@ def stream_document_summary(state, job):
 
 def workspace_reply(state, query: str, sid: str, history: list[dict]) -> str | None:
     from src.workspace_advice import workspace_settings_answer
-    advice = workspace_settings_answer(query, state)
+    advice = workspace_settings_answer(query, state, history)
     if advice is not None:
         return advice
     command = state.workspace.chat_command(query, state.backend)

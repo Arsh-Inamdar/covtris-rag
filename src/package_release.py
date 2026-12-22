@@ -9,7 +9,8 @@ ROOT = Path(__file__).resolve().parents[1]
 FILES = (
     "README.md", "LICENSE", "pyproject.toml",
     "docs/architecture.md", "docs/research-methods.md",
-    "reports/kaggle-validation-progress-2026-12-21.md", "reports/kaggle-validation-2026-12-22.md", "tests/test_combined_reporting.py",
+    "reports/kaggle-validation-progress-2026-12-21.md", "reports/kaggle-validation-2026-12-22.md",
+    "reports/answer-reliability-2026-12-22.md", "tests/test_combined_reporting.py",
     "reports/artifacts/validation-2026-12-22/combined_confusion_matrices.csv",
     "reports/artifacts/validation-2026-12-22/combined_metrics.csv",
     "reports/artifacts/validation-2026-12-22/combined_paired_comparisons.csv",
@@ -24,7 +25,7 @@ FILES = (
     "run.py", "web/index.html", "data/multidomain_corpus.json", "data/sample_gdpr.json",
     "data/corpus_v2.json", "data/eval_v2.json", "data/eval_benchmark.json", "data/eval_multidomain.json",
     "tests/test_document_summary_flow.py", "tests/test_workspace_features.py", "tests/test_workspace_http.py",
-    "tests/test_current_information.py", "tests/test_source_workspace.py", "tests/test_general_answers.py", "tests/test_rag_answer_quality.py",
+    "tests/test_current_information.py", "tests/test_live_charts.py", "tests/test_source_workspace.py", "tests/test_general_answers.py", "tests/test_rag_answer_quality.py",
     "notebooks/kaggle/README.md", "notebooks/kaggle/covtris_quality_smoke.ipynb",
     "notebooks/kaggle/covtris_rag_benchmark.ipynb", "notebooks/kaggle/covtris_dual_gpu_validation.ipynb", "notebooks/kaggle/covtris_dual_gpu_evaluation.ipynb",
 )

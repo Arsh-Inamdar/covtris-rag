@@ -1,5 +1,9 @@
 """Regression cases for workspace advice and current-information routing."""
 import unittest
+import json
+import tempfile
+from datetime import datetime, timezone
+from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock
 
@@ -7,7 +11,8 @@ from src.config import LegalRAGConfig
 from src.pipeline import (COVTRISRAG, _web_search_query, _answer_needs_completion,
                           _DRAFT_COMMENTARY_RE, _verified_refutation_fallback)
 from src.retriever import LegalChunk, RetrievedEvidence
-from src.runtime_context import correction_request, date_answer, is_live_request, local_now, relevant_live_source
+from src.runtime_context import (correction_request, current_role_answer, date_answer,
+                                 is_live_request, local_now, relevant_live_source)
 from src.workspace_advice import workspace_settings_answer
 from src.verifier import reconcile_premise_status, explicit_deadline_conflict
 from src.web_fallback import WebFallbackReport
@@ -29,7 +34,7 @@ class CurrentInformationTests(unittest.TestCase):
         self.assertIn("can't verify the requested fine amount", answer)
 
     def test_workspace_setting_examples(self):
-        state = SimpleNamespace(config=LegalRAGConfig(), workspace_settings={
+        state = SimpleNamespace(config=LegalRAGConfig(num_ctx=8192), workspace_settings={
             "name": "My workspace", "context_tokens": 8192, "output_tokens": 4096, "web_enabled": True},
             backend=SimpleNamespace(chat_model="qwen3:4b"))
         for query in ("how can i make your workspace setting better to get best answers covtris",
@@ -43,6 +48,28 @@ class CurrentInformationTests(unittest.TestCase):
             self.assertNotIn("2,048 maximum output tokens", answer)
         self.assertIsNone(workspace_settings_answer("Explain workspace ergonomics", state))
 
+    def test_workspace_advice_distinguishes_active_and_pending_settings(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "settings.json"
+            path.write_text(json.dumps({"name": "New", "context_tokens": 16384}), encoding="utf-8")
+            state = SimpleNamespace(
+                config=LegalRAGConfig(num_ctx=8192, max_output_tokens_limit=4096),
+                workspace_settings={"name": "Active", "folder": directory},
+                workspace_folder=Path(directory), settings_path=path,
+                backend=SimpleNamespace(chat_model="qwen3:4b"),
+            )
+            answer = workspace_settings_answer("How should I configure workspace settings?", state)
+            self.assertIn(directory, answer)
+            self.assertIn("8,192", answer)
+            self.assertIn("New settings have been saved", answer)
+            self.assertIn("Restart", answer)
+            followup = workspace_settings_answer(
+                "What about output tokens?", state,
+                [{"role": "user", "content": "How should I configure workspace settings?"}],
+            )
+            self.assertIn("4,096", followup)
+            self.assertIsNone(workspace_settings_answer("What are output tokens?", state, []))
+
     def test_current_officeholder_and_software_version_queries_use_live_web(self):
         self.assertTrue(is_live_request("Who is the current prime minister of Canada?"))
         self.assertTrue(is_live_request("Who is the current CEO of Example Corp?"))
@@ -54,11 +81,47 @@ class CurrentInformationTests(unittest.TestCase):
     def test_current_officeholder_requires_relevant_fresh_statement(self):
         query = "Who is the prime minister of Canada?"
         self.assertFalse(relevant_live_source(query, source(
+            "Prime minister of Singapore", "The current prime minister of Singapore visited Canada."
+        )))
+        self.assertFalse(relevant_live_source(query, source(
+            "Canada political history", f"The former prime minister of Canada retired in {local_now().year}."
+        )))
+        self.assertFalse(relevant_live_source(query, source(
             "Prime minister of Canada", "The prime minister of Canada took office in 2015.")))
         self.assertFalse(relevant_live_source(query, source(
             "Deputy Prime Minister of Canada", "The current prime minister of Canada is named in the cabinet list.")))
         self.assertTrue(relevant_live_source(query, source(
             "List of prime ministers of Canada", "The current prime minister of Canada is the incumbent.")))
+
+    def test_current_role_uses_dated_named_source(self):
+        now = datetime(2026, 12, 22, tzinfo=timezone.utc)
+        query = "Who is the current prime minister of Canada?"
+        item = source("Dinner hosted by Canada PM Mark Carney", "Published: Fri, 18 Dec 2026 00:46:56 GMT")
+        urls = {"w": "https://example.com/source"}
+        answer, evidence, links = current_role_answer(query, [item], urls, now)
+        self.assertIn("Mark Carney", answer)
+        self.assertIn("December 18, 2026", answer)
+        self.assertEqual(evidence, [item])
+        self.assertEqual(links, urls)
+        old = source("Canada PM Mark Carney", "Published: Fri, 18 Dec 2020 00:46:56 GMT")
+        self.assertIsNone(current_role_answer(query, [old], urls, now))
+        former = source("Former Canada PM Mark Carney", "Published: Fri, 18 Dec 2026 00:46:56 GMT")
+        self.assertIsNone(current_role_answer(query, [former], urls, now))
+        conflicting = source("Canada PM Jane Doe", "Published: Fri, 18 Dec 2026 00:46:56 GMT")
+        self.assertIsNone(current_role_answer(query, [item, conflicting], urls, now))
+
+    def test_direct_role_does_not_answer_without_named_recent_source(self):
+        web = Mock()
+        web.search_with_report.return_value = (
+            [source("Canada political history", "A former prime minister retired.")], {"w": "https://example.com"},
+            WebFallbackReport("Canada", 1, []),
+        )
+        model = Mock()
+        rag = COVTRISRAG(Mock(_idf={}), model, web_fallback=web)
+        events = list(rag.run_stream("Who is the current prime minister of Canada?",
+                                     use_web_fallback=True, assistant_fallback=True))
+        self.assertEqual(next(e for e in events if e["type"] == "done")["decision"], "ABSTAIN")
+        self.assertFalse(model.mock_calls)
 
     def test_local_date_and_followup(self):
         self.assertIn(str(local_now().year), date_answer("What is the current date?"))
