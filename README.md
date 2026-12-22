@@ -1,6 +1,13 @@
 # COVTRIS-RAG
 
-COVTRIS-RAG is a local-first retrieval-augmented generation workspace and research implementation for coverage-first, tri-state decisions. It retrieves supporting and counter-evidence, checks whether the available material covers the question, and returns an answer, a premise correction, or an abstention. The workspace also supports document summaries and clearly labeled general or web-assisted responses.
+COVTRIS-RAG is a local-first retrieval-augmented generation workspace for evidence-based question answering and research evaluation. It retrieves supporting and counter-evidence, checks coverage, and returns an answer, a premise correction, or an abstention. The workspace also supports document summaries and clearly labeled general or web-assisted responses.
+
+## Capabilities
+
+- **Evidence-grounded answers** with source citations and coverage checks.
+- **Document workspace** for uploaded-file summaries and conversation history.
+- **Local model integration** with optional web-assisted responses.
+- **Research evaluation** with configurable baselines, ablations, metrics, and exportable figures.
 
 ## Local setup
 
@@ -18,11 +25,18 @@ The local browser opens when the workspace is ready. The first-run screen sets t
 
 ## Research evaluation
 
+| Notebook | Purpose |
+| --- | --- |
+| [Two-GPU validation](notebooks/kaggle/covtris_dual_gpu_validation.ipynb) | Compare configurations on the validation split. |
+| [Two-GPU stratified evaluation](notebooks/kaggle/covtris_dual_gpu_evaluation.ipynb) | Evaluate a balanced selection of test cases. |
+| [Single-device benchmark](notebooks/kaggle/covtris_rag_benchmark.ipynb) | Run the checkpointed benchmark on one device. |
+| [Answer quality checks](notebooks/kaggle/covtris_quality_smoke.ipynb) | Run a small synthetic regression set. |
+
 Open [the two-GPU validation notebook](notebooks/kaggle/covtris_dual_gpu_validation.ipynb) in Kaggle. Select T4 x2 when available and enable Internet for the repository and model downloads. Choose **Save & Run All (Commit)** to execute and retain the outputs. **Quick Save** only saves the notebook state and can finish in seconds without running the benchmark or retaining working-directory files.
 
 The default runs all 30 validation cases across ten configurations. A prior run took about 82 minutes on two T4 GPUs. Availability and runtime vary. The committed version includes a ZIP in Output, CSV tables, SVG figures, confusion matrices, paired comparisons, run metadata and a LaTeX table. The notebook also renders selected tables and figures inline.
 
-For the budgeted test, open [the two-GPU test sample](notebooks/kaggle/covtris_dual_gpu_test_sample.ipynb). Its default is 48 stratified cases across four selected domains with a 150-minute evaluation deadline per worker. Model loading and export add time. Use Save & Run All to retain the output. The test remains exploratory because related cases cross the original split.
+For the stratified test evaluation, open [the two-GPU evaluation notebook](notebooks/kaggle/covtris_dual_gpu_evaluation.ipynb). Its default is 48 stratified cases across four selected domains with a 150-minute evaluation deadline per worker. Model loading and export add time. Use Save & Run All to retain the output. The test remains exploratory because related cases cross the original split.
 
 For a short wiring check set `COVTRIS_DUAL_LIMIT=2` in the setup cell. Set `COVTRIS_DUAL_MINUTES` to change the per-worker deadline. Run the test split only after freezing settings on validation. Set `COVTRIS_DUAL_SPLIT=test` and `COVTRIS_VALIDATION_FROZEN=1` to acknowledge that freeze. Use a new run ID for each run unless resuming the exact configuration.
 
@@ -33,7 +47,7 @@ A local orchestration check needs no GPU or model.
 .\.venv\Scripts\python.exe -m unittest discover -s tests -v
 ```
 
-See [Kaggle setup](notebooks/kaggle/README.md), [the validation report](reports/kaggle-validation-progress-2026-12-21.md), and [research methods](docs/research-methods.md).
+See [Kaggle setup](notebooks/kaggle/README.md), [the completed validation results](reports/kaggle-validation-2026-12-22.md) and [earlier validation report](reports/kaggle-validation-progress-2026-12-21.md), and [research methods](docs/research-methods.md).
 
 ## Project layout
 

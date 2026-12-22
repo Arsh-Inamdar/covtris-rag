@@ -1925,7 +1925,7 @@ class TestPRISMRAG(unittest.TestCase):
             thread = threading.Thread(target=server.serve_forever, daemon=True)
             thread.start()
             try:
-                # Minimalist ChatGPT-style UI checks (themes + plugins + DB panels)
+                # Minimalist conversation interface checks (themes + plugins + DB panels)
                 c = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
                 c.request("GET", "/")
                 ui_html = c.getresponse().read().decode("utf-8")
@@ -2158,7 +2158,7 @@ class TestPRISMRAG(unittest.TestCase):
         self.assertTrue(any("https://arshinamdar.com" in e.chunk.text for e in ev_gh))
         self.assertTrue(any("linkedin" not in u.lower() for u in gh_urls_seen))
 
-    def test_expanded_multidomain_corpus_and_chatgpt_style_ui(self) -> None:
+    def test_expanded_multidomain_corpus_and_conversation_ui(self) -> None:
         import os
 
         chunks = load_legal_corpus(PROJECT_ROOT / "data" / "multidomain_corpus.json")

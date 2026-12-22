@@ -9,14 +9,24 @@ ROOT = Path(__file__).resolve().parents[1]
 FILES = (
     "README.md", "LICENSE", "pyproject.toml",
     "docs/architecture.md", "docs/research-methods.md",
-    "reports/kaggle-validation-progress-2026-12-21.md", "tests/test_combined_reporting.py",
+    "reports/kaggle-validation-progress-2026-12-21.md", "reports/kaggle-validation-2026-12-22.md", "tests/test_combined_reporting.py",
+    "reports/artifacts/validation-2026-12-22/combined_confusion_matrices.csv",
+    "reports/artifacts/validation-2026-12-22/combined_metrics.csv",
+    "reports/artifacts/validation-2026-12-22/combined_paired_comparisons.csv",
+    "reports/artifacts/validation-2026-12-22/combined_results.tex",
+    "reports/artifacts/validation-2026-12-22/combined_retrieval_metrics.csv",
+    "reports/artifacts/validation-2026-12-22/plots/ablation_accuracy.svg",
+    "reports/artifacts/validation-2026-12-22/plots/confusion_p1_covtris_rag.svg",
+    "reports/artifacts/validation-2026-12-22/plots/policy_accuracy.svg",
+    "reports/artifacts/validation-2026-12-22/selection.json",
+    "reports/artifacts/validation-2026-12-22/validation-2026-12-22.zip",
     "requirements.txt", "setup.ps1", "setup.sh", "start-covtris.cmd",
     "run.py", "web/index.html", "data/multidomain_corpus.json", "data/sample_gdpr.json",
     "data/corpus_v2.json", "data/eval_v2.json", "data/eval_benchmark.json", "data/eval_multidomain.json",
     "tests/test_document_summary_flow.py", "tests/test_workspace_features.py", "tests/test_workspace_http.py",
     "tests/test_current_information.py", "tests/test_source_workspace.py", "tests/test_general_answers.py", "tests/test_rag_answer_quality.py",
     "notebooks/kaggle/README.md", "notebooks/kaggle/covtris_quality_smoke.ipynb",
-    "notebooks/kaggle/covtris_rag_benchmark.ipynb", "notebooks/kaggle/covtris_dual_gpu_validation.ipynb", "notebooks/kaggle/covtris_dual_gpu_test_sample.ipynb",
+    "notebooks/kaggle/covtris_rag_benchmark.ipynb", "notebooks/kaggle/covtris_dual_gpu_validation.ipynb", "notebooks/kaggle/covtris_dual_gpu_evaluation.ipynb",
 )
 
 

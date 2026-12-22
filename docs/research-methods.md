@@ -14,6 +14,6 @@ SVG figures show policy accuracy, ablation results, domain breakdowns, retrieval
 
 Fifteen non-empty question groups cross the existing validation/test boundary, covering 45 cases. Grouping bootstrap samples does not remove that overlap. The dataset lacks independent expert review. Before publication, create a group-separated split, obtain independent source and claim annotations, freeze configurations using validation, then evaluate on the held-out test set. Report sample sizes, uncertainty and all failures.
 
-## Budgeted test sample
+## Stratified test evaluation
 
-The test notebook selects 48 cases across four specified domains, with four cases per decision category in each domain. The two workers share a 150-minute evaluation deadline, and model loading and export add time. The sample and settings are recorded in selection.json. The original test split has been examined previously and overlaps related validation groups, so the results remain exploratory.
+The test notebook selects 48 cases across four specified domains, with four cases per decision category in each domain. The two workers run concurrently with a 150-minute evaluation deadline per worker. Model loading and export add time. The sample and settings are recorded in selection.json. The original test split has been examined previously and overlaps related validation groups, so the results remain exploratory.

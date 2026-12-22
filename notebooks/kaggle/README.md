@@ -4,14 +4,14 @@
 
 Open `covtris_dual_gpu_validation.ipynb` in Kaggle, enable Internet and select a two-GPU accelerator. Use **Save & Run All (Commit)** for a saved version with files. Quick Save does not execute the notebook from scratch.
 
-The default uses the validation split, all cases, two workers, Qwen3-4B-Instruct-2507 and MiniLM embeddings. The notebook prints the Git revision and GPU names. It renders selected combined tables and SVG figures and writes a ZIP under `/kaggle/working/covtris-results/`. Open the completed version's Output tab to download the archive.
+The notebook pins the code revision used for the recorded validation run. The default uses the validation split, all cases, two workers, Qwen3-4B-Instruct-2507 and MiniLM embeddings. The notebook prints the Git revision and GPU names. It renders selected combined tables and SVG figures and writes a ZIP under `/kaggle/working/covtris-results/`. Open the completed version's Output tab to download the archive.
 
 Set the following variables in the first cell before running when needed.
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
 | `COVTRIS_PROJECT_REF` | `main` | Git branch to clone |
-| `COVTRIS_PROJECT_INPUT_DIR` | `/kaggle/input/covtris-rag-project` | Optional attached checkout |
+| `COVTRIS_PROJECT_INPUT_DIR` | `/kaggle/input/covtris-rag-project` | Optional attached Git checkout containing the pinned revision |
 | `COVTRIS_DUAL_LIMIT` | `0` | Full split, or a positive number of leading cases |
 | `COVTRIS_DUAL_MINUTES` | `120` | Evaluation deadline per worker |
 | `COVTRIS_DUAL_SPLIT` | `val` | Validation or test |
@@ -21,11 +21,11 @@ Set the following variables in the first cell before running when needed.
 | `HF_CHAT_MODEL` | Qwen3-4B-Instruct-2507 | Generator model or attached model directory |
 | `HF_EMBED_MODEL` | all-MiniLM-L6-v2 | Embedding model or attached model directory |
 
-The leading-case limit is useful for wiring checks and is not a representative sample. Model loading adds time beyond the evaluation deadline. For an offline run, attach the project and model weights and point the variables to their mounted paths. Internet access or a complete set of attached inputs is required for installation and model loading.
+The leading-case limit is useful for wiring checks and is not a representative sample. Model loading adds time beyond the evaluation deadline. For an offline run, attach a Git checkout containing the pinned revision and the model weights, then point the variables to their mounted paths. Internet access or a complete set of attached inputs is required for installation and model loading.
 
-## Budgeted test sample
+## Stratified test evaluation
 
-Open `covtris_dual_gpu_test_sample.ipynb` and use **Save & Run All (Commit)** with T4 x2 and Internet. The configuration cell defaults to 48 cases, four selected domains, seed 42 and 150 minutes of evaluation per worker. The two workers run concurrently. Model loading and export add time, so three hours is an estimate. Change `TEST_CASES` and `EVALUATION_MINUTES` before committing if needed. The default selection balances the three decision categories within each selected domain. The ZIP includes `selection.json` with the planned IDs. A deadline-limited result is labeled partial and is saved for inspection.
+Open `covtris_dual_gpu_evaluation.ipynb` and use **Save & Run All (Commit)** with T4 x2 and Internet. The configuration cell defaults to 48 cases, four selected domains, seed 42 and 150 minutes of evaluation per worker. The two workers run concurrently. Model loading and export add time, so three hours is an estimate. Change `TEST_CASES` and `EVALUATION_MINUTES` before committing if needed. The default selection balances the three decision categories within each selected domain. The ZIP includes `selection.json` with the planned IDs. A deadline-limited result is labeled partial and is saved for inspection.
 
 Freeze model and evaluation settings using validation before testing. The original split has related cases across validation and test, and some test results have already been examined. Treat this sample as exploratory.
 
