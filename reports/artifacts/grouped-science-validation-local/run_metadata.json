@@ -1,7 +1,7 @@
 {
-  "timestamp_utc": "2026-12-27T12:25:10.055218+00:00",
-  "run_fingerprint": "a69e3a3a72b3db7ebcfd51ec8689f23bfa7ed0ea522194b7bd925c749e7317b3",
-  "implementation_sha256": "92a4ba0c3b6f757c24d4cc9329cccfb34d904681dfe6741e5d1ae92b283cc699",
+  "timestamp_utc": "2026-12-27T12:30:50.353277+00:00",
+  "run_fingerprint": "0e6fb31d77d1676d5bb50e954624addc15eb3b1a8ed7a023d9d31a1a3e27ece7",
+  "implementation_sha256": "7a62071801868756f91a6c52b4d0ab5e2b0069f2d7aa75fe73eab5f492831eb4",
   "partial_run": false,
   "deadline_minutes": 15.0,
   "mode": "ollama",
@@ -41,10 +41,10 @@
   "max_tokens": 768,
   "seed": 42,
   "transformers_load_in_4bit": null,
-  "model_load_seconds": 2.17,
-  "index_build_seconds": 7.355,
-  "evaluation_wall_seconds": 116.961,
-  "invocation_elapsed_seconds": 131.317,
+  "model_load_seconds": 2.164,
+  "index_build_seconds": 7.407,
+  "evaluation_wall_seconds": 99.538,
+  "invocation_elapsed_seconds": 113.965,
   "min_retrieval_score": 0.015,
   "assistant_fallback": false,
   "use_web_fallback": false,
@@ -64,13 +64,13 @@
     "logical_cpu_count": 12,
     "ram": {
       "total_gib": 15.71,
-      "available_gib": 3.62
+      "available_gib": 2.94
     },
     "gpu": {
       "available": true,
       "name": "NVIDIA GeForce RTX 3050 6GB Laptop GPU",
       "memory_total_mib": 6144,
-      "memory_free_mib_at_capture": 2750,
+      "memory_free_mib_at_capture": 2744,
       "driver_version": "617.71",
       "utilization_percent_at_capture": 0
     }
@@ -80,7 +80,7 @@
     "logical_cpu_count": 12,
     "ram": {
       "total_gib": 15.71,
-      "available_gib": 2.95
+      "available_gib": 2.92
     },
     "gpu": {
       "available": true,
@@ -88,30 +88,30 @@
       "memory_total_mib": 6144,
       "memory_free_mib_at_capture": 2744,
       "driver_version": "617.71",
-      "utilization_percent_at_capture": 18
+      "utilization_percent_at_capture": 94
     }
   },
   "process_memory_before_evaluation": {
-    "current_rss_bytes": 102576128,
-    "peak_rss_bytes": 105119744
+    "current_rss_bytes": 103391232,
+    "peak_rss_bytes": 105955328
   },
   "process_memory_after_evaluation": {
-    "current_rss_bytes": 102850560,
-    "peak_rss_bytes": 105119744
+    "current_rss_bytes": 103723008,
+    "peak_rss_bytes": 105955328
   },
   "gpu_usage_sampled_during_evaluation": {
     "device_name": "NVIDIA GeForce RTX 3050 6GB Laptop GPU",
     "memory_total_mib": 6144,
-    "device_memory_used_peak_mib": 3358,
-    "device_memory_free_min_mib": 2644,
-    "samples": 9,
+    "device_memory_used_peak_mib": 3258,
+    "device_memory_free_min_mib": 2744,
+    "samples": 8,
     "interval_seconds": 15.0,
     "scope": "Whole GPU device; includes other processes and may be unavailable without nvidia-smi."
   },
   "backend_telemetry_after_evaluation": null,
   "git": {
-    "commit": "722c0e9cd93ab7d1f9a00ca4b3eb6dc5de391ab3",
+    "commit": "cf92fe30dfa6f67ad1bd2afc5f0487aca9279c67",
     "branch": "maintenance/install-and-presentation",
-    "working_tree_dirty": true
+    "working_tree_dirty": false
   }
 }
