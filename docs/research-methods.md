@@ -1,5 +1,20 @@
 # Research methods
 
+## Reading the results
+
+The [results gallery](results-gallery.md) pairs recorded figures with their source data. The diagram below shows how the measurements relate to the experiment.
+
+```mermaid
+flowchart LR
+    Q[Selected questions] --> C[Configuration outputs]
+    C --> D[Decision agreement]
+    C --> R[Retrieval metrics on annotated cases]
+    C --> T[Latency and resource measurements]
+    D --> P[Paired comparisons and matrices]
+```
+
+Decision agreement compares the chosen action with a reference label. Retrieval metrics compare ranked passages with relevance annotations. A separate review of generated claims is needed to measure factual support.
+
 ## Evaluation design
 
 The v2 corpus contains 36 chunks and the evaluation set contains 150 author-curated questions. The validation split contains 30 cases. The recorded stratified test uses 48 cases across four domains. The runner compares five baselines, four ablations and the full COVTRIS-RAG configuration. Both workers use the same selected cases, model settings and seed. Each worker runs a different set of configurations on its assigned GPU.

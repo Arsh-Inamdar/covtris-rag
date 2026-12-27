@@ -1,5 +1,19 @@
 # Local setup and use
 
+## Setup overview
+
+```mermaid
+flowchart LR
+    A[Clone repository] --> B[Run setup script]
+    B --> C[Install Python environment]
+    C --> D[Prepare Ollama models]
+    D --> E[Open workspace]
+    E --> F[Choose local data folder]
+    F --> G[Save settings and restart]
+```
+
+Use the mock option for a model-free preview. The live workspace requires the models and a running Ollama service.
+
 ## Requirements
 
 Install Python 3.10 or newer, Git and Ollama. Start Ollama before launching live mode. The default models are `qwen3:4b` for answers and `nomic-embed-text` for embeddings. Allow several gigabytes for models and additional space for the Python environment and workspace data.
@@ -56,3 +70,9 @@ On macOS or Linux use `.venv/bin/python`. The CLI defaults to evidence-based res
 ## Verification
 
 Run `.\.venv\Scripts\python.exe -m unittest discover -s tests -v` on Windows or `.venv/bin/python -m unittest discover -s tests -v` on macOS or Linux. For research runs, follow the [Kaggle instructions](../notebooks/kaggle/README.md).
+
+## Where to go next
+
+- [Architecture](architecture.md) shows how requests and evidence move through the workspace.
+- [Results gallery](results-gallery.md) explains the recorded charts and where to find their data.
+- [Research methods](research-methods.md) describes the evaluation design and its limits.

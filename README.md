@@ -1,10 +1,14 @@
 # COVTRIS-RAG
 
-COVTRIS-RAG is a local-first retrieval-augmented generation workspace for answering questions with evidence, summarizing documents and comparing retrieval and verification methods. It can answer, correct a supported false premise or abstain when evidence is insufficient. General and web-assisted responses are labeled by source.
+![COVTRIS-RAG evidence decision overview](docs/assets/covtris-overview.svg)
 
-## Quick start
+COVTRIS-RAG is a local workspace for evidence based question answering, document summaries and retrieval experiments. It combines lexical and semantic retrieval with a coverage check that can answer a question, correct a contradicted premise or abstain when the selected evidence cannot resolve the request.
 
-Install Git, Python 3.10 or newer and [Ollama](https://ollama.com/download). Start Ollama, then clone the project and run the setup script.
+## Start the workspace
+
+Install Git, Python 3.10 or newer and [Ollama](https://ollama.com/download). Start Ollama, then run the setup command for your platform.
+
+### Windows PowerShell
 
 ```powershell
 git clone https://github.com/Arsh-Inamdar/covtris-rag.git
@@ -12,66 +16,95 @@ Set-Location covtris-rag
 .\setup.ps1
 ```
 
-On macOS or Linux, run `bash setup.sh` from the checkout. Setup creates a local Python environment, installs the project dependencies and offers to download `qwen3:4b` and `nomic-embed-text`. Model downloads require internet access and several gigabytes of storage.
+### macOS or Linux
 
-The workspace opens in your browser. Choose a workspace name, local data folder and token limits on first use. Saved settings take effect after the managed server restarts. Existing data stays in its original folder.
+```bash
+git clone https://github.com/Arsh-Inamdar/covtris-rag.git
+cd covtris-rag
+bash setup.sh
+```
 
-For a model-free interface preview, run `.\setup.ps1 --mock` on Windows or `bash setup.sh --mock` on macOS or Linux. For setup without launching, use `--no-launch --skip-models`.
+Setup creates a Python environment and offers to download `qwen3:4b` and `nomic-embed-text`. Model downloads need internet access and several gigabytes of storage. The workspace opens in your browser. On first use, choose a workspace name and local data folder. Saved settings take effect after the server restarts.
 
-## Use the workspace
+For a preview without models, use `.\setup.ps1 --mock` on Windows or `bash setup.sh --mock` on macOS and Linux. Add `--no-launch --skip-models` to install the Python environment without launching the workspace.
 
-Ask a question in the chat, inspect the displayed sources and upload a document for a summary. Workspace settings control the storage location, context budget, output ceiling and default web-search preference. A higher ceiling does not guarantee a longer answer. Response time depends on the model, hardware and retrieval work.
+## How a question is handled
 
-For a single command-line query on Windows after setup
+```mermaid
+flowchart LR
+    Q[Question and context] --> R{Select source}
+    R --> W[Workspace or document]
+    R --> L[Live sources when enabled]
+    R --> C[Local corpus]
+    R --> G[General response]
+    C --> H[Hybrid retrieval]
+    H --> V[Check coverage and premises]
+    V --> D{Decision}
+    D --> A[Answer]
+    D --> F[Correct premise]
+    D --> N[Abstain]
+    W --> O[Response with source label]
+    L --> O
+    G --> O
+    A --> O
+    F --> O
+    N --> O
+```
+
+The workspace can use a selected document, active settings, live sources or a labeled general response when the route allows it. Corpus retrieval combines BM25 and dense rankings, searches for supporting and counter-evidence, then checks the selected passages. Source labels help you inspect the route and evidence. [Read the architecture guide](docs/architecture.md) for the full flow.
+
+## Use it
+
+Ask a question in the browser, inspect the sources, or upload a document for a summary. Workspace settings control the data folder, context budget, output ceiling and default web-search preference. Changing the folder affects future data. Existing records remain in their original folder.
+
+For a single command on Windows after setup
 
 ```powershell
 .\.venv\Scripts\python.exe run.py --query "What does reciprocal rank fusion add?"
 .\.venv\Scripts\python.exe run.py --query "Explain hybrid retrieval" --web
 ```
 
-The CLI uses retrieved evidence by default. Add `--assistant-fallback` to allow labeled model-memory responses when evidence is missing. Use `run.py --help` for options. On macOS or Linux, use `.venv/bin/python` in place of the Windows interpreter path.
+The CLI uses evidence by default. Add `--assistant-fallback` to permit a labeled model-memory response when evidence is missing. Run `run.py --help` for options. On macOS and Linux use `.venv/bin/python`.
 
-## Documentation
+## Explore the evaluation
 
-- [Local setup and troubleshooting](docs/local-setup.md) covers installation, workspace settings and common startup issues.
-- [Architecture](docs/architecture.md) explains the application, retrieval and evaluation components.
-- [Kaggle instructions](notebooks/kaggle/README.md) explain committed runs, configuration and saved outputs.
-- [Research methods](docs/research-methods.md) defines the evaluation design and its limitations.
-- [Research manuscript](research/README.md) describes the current IEEE LaTeX draft and its status.
+The recorded stratified test compared ten configurations on 48 selected questions. The full system matched 42 reference decisions, as did the variant without claim auditing. These are decision labels from an author-curated collection. Related questions cross the original split, and the result does not measure factual accuracy of every generated claim.
 
-## Evaluation results
+[![Decision agreement for the stratified test](reports/artifacts/test-2026-12-22/plots/policy_accuracy.svg)](docs/results-gallery.md)
 
-| Run | Scope | Results |
+See the [results gallery](docs/results-gallery.md) for the confusion matrix, ablations and links to the underlying CSV files. The [Kaggle guide](notebooks/kaggle/README.md) explains how to run and download outputs.
+
+| Run | Scope | Records |
 | --- | --- | --- |
-| Validation | 30 cases across 10 configurations | [Report and tables](reports/kaggle-validation-2026-12-22.md) |
-| Stratified test | 48 cases across 10 configurations | [Report and tables](reports/kaggle-test-2026-12-22.md) |
-| Answer reliability | 4 synthetic model cases and 3 live checks | [Report and outputs](reports/kaggle-reliability-2026-12-22.md) |
+| [Validation](reports/kaggle-validation-2026-12-22.md) | 30 cases, 10 configurations | 300 configuration and case records |
+| [Stratified test](reports/kaggle-test-2026-12-22.md) | 48 cases, 10 configurations | 480 configuration and case records |
+| [Answer reliability](reports/kaggle-reliability-2026-12-22.md) | 4 synthetic model cases and 3 live checks | Later revision, reported separately |
 
-The stratified test recorded 42/48 correct reference decisions for the full system. It used an earlier revision than the answer-reliability checks. Decision agreement does not measure factual accuracy of every claim. The author-curated dataset contains related questions across splits. Independent annotation and a group-separated evaluation remain necessary for stronger research claims.
+## Find your way around
 
-## Project layout
+| Guide | What you will find |
+| --- | --- |
+| [Local setup](docs/local-setup.md) | Installation, workspace settings and startup help |
+| [Architecture](docs/architecture.md) | Request routes, retrieval, verification and storage |
+| [Results gallery](docs/results-gallery.md) | Recorded charts, metrics and interpretation |
+| [Research methods](docs/research-methods.md) | Dataset, comparison design and limitations |
+| [Kaggle notebooks](notebooks/kaggle/README.md) | Run settings, saved outputs and downloads |
+| [Research manuscript](research/README.md) | IEEE draft, build instructions and revision status |
 
-- `src/` contains the workspace, retrieval, verification, storage and model integrations.
-- `web/` contains the browser interface.
-- `benchmarks/` and `eval/` contain evaluation runners and historical evaluation outputs.
-- `data/` contains the versioned corpus and evaluation datasets.
-- `notebooks/kaggle/` contains executable evaluation notebooks.
-- `reports/` contains run reports, metrics, figures and archives.
-- `research/` contains the working IEEE manuscript and bibliography.
-- `tests/` contains automated checks.
+The source lives in `src/` and the browser interface in `web/`. Evaluation code is in `benchmarks/` and `eval/`, datasets in `data/`, and recorded outputs in `reports/`. Automated checks live in `tests/`.
 
 ## Local checks
 
-After setup, run the automated suite
+After setup, run the automated suite on Windows
 
 ```powershell
 .\.venv\Scripts\python.exe -m unittest discover -s tests -v
 ```
 
-A small orchestration check without a GPU or model
+For a model-free runner check
 
 ```powershell
 .\.venv\Scripts\python.exe -m benchmarks.dual_gpu --mode mock --limit 2 --output reports/validation_mock_example
 ```
 
-Use a new output directory for each run. Local workspace files and model weights are created separately from the source checkout. See [LICENSE](LICENSE) for project terms.
+Use `.venv/bin/python` on macOS or Linux and choose a new output directory for each run. Mock checks exercise the runner and do not measure model quality. See [LICENSE](LICENSE) for the project terms.

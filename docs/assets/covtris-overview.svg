@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="320" viewBox="0 0 1120 320" role="img" aria-labelledby="title desc">
+  <title id="title">COVTRIS-RAG</title>
+  <desc id="desc">A visual overview of three evidence decisions: answer, correct a premise, and abstain.</desc>
+  <defs>
+    <linearGradient id="background" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="#13273b"/><stop offset="1" stop-color="#203e51"/>
+    </linearGradient>
+    <pattern id="grid" width="24" height="24" patternUnits="userSpaceOnUse">
+      <path d="M24 0H0V24" fill="none" stroke="#a7c5c9" stroke-opacity=".12" stroke-width="1"/>
+    </pattern>
+  </defs>
+  <rect width="1120" height="320" rx="18" fill="url(#background)"/>
+  <path d="M640 0H1102Q1120 0 1120 18V302Q1120 320 1102 320H640Z" fill="url(#grid)"/>
+  <g font-family="Segoe UI, Arial, sans-serif">
+    <text x="48" y="78" font-size="15" font-weight="700" letter-spacing="3" fill="#77d5c3">LOCAL RESEARCH WORKSPACE</text>
+    <text x="45" y="153" font-size="64" font-weight="700" letter-spacing="-3" fill="#ffffff">COVTRIS-RAG</text>
+    <text x="48" y="197" font-size="22" fill="#dce9ea">Question answering with evidence checks</text>
+    <text x="48" y="239" font-size="16" fill="#a9c3c9">Hybrid retrieval · coverage checks · traceable decisions</text>
+    <g fill="none" stroke="#83b4b8" stroke-width="2">
+      <path d="M698 160H751"/><path d="M805 160H849V70H891"/>
+      <path d="M805 160H891"/><path d="M805 160H849V250H891"/>
+    </g>
+    <rect x="654" y="128" width="88" height="64" rx="10" fill="#264b5b" stroke="#77d5c3"/>
+    <text x="698" y="155" text-anchor="middle" font-size="13" font-weight="600" fill="#ffffff">Evidence</text>
+    <text x="698" y="172" text-anchor="middle" font-size="11" fill="#c8dcdf">passages</text>
+    <path d="M778 119L819 160 778 201 737 160Z" fill="#31566a" stroke="#b4d2d2" stroke-width="1.5"/>
+    <text x="778" y="157" text-anchor="middle" font-size="12" font-weight="700" fill="#ffffff">Check</text>
+    <text x="778" y="173" text-anchor="middle" font-size="11" fill="#dce9ea">coverage</text>
+    <g font-size="15" font-weight="600">
+      <rect x="891" y="48" width="182" height="44" rx="9" fill="#76d4bf"/><text x="982" y="76" text-anchor="middle" fill="#123a35">Answer</text>
+      <rect x="891" y="138" width="182" height="44" rx="9" fill="#f1c77e"/><text x="982" y="166" text-anchor="middle" fill="#493416">Correct premise</text>
+      <rect x="891" y="228" width="182" height="44" rx="9" fill="#b9cbd6"/><text x="982" y="256" text-anchor="middle" fill="#233747">Abstain</text>
+    </g>
+  </g>
+</svg>

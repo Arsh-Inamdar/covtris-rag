@@ -1,5 +1,7 @@
 # Research manuscript
 
+The manuscript is a working draft. Use the [results gallery](../docs/results-gallery.md) to inspect the recorded charts and [research methods](../docs/research-methods.md) to understand the evaluation scope before revising claims.
+
 `manuscript.tex` uses the IEEEtran conference class and `references.bib` holds the bibliography. The manuscript is a working draft with historical prototype results. Its claims and references need reconciliation with the newer Kaggle runs before submission.
 
 ## Build

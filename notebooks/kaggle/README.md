@@ -1,5 +1,28 @@
 # Kaggle notebooks
 
+## Run and download
+
+```mermaid
+flowchart LR
+    A[Choose notebook and settings] --> B[Select accelerator]
+    B --> C[Save and run all]
+    C --> D[Wait for committed version]
+    D --> E[Open Output]
+    E --> F[Download result archive]
+```
+
+The committed version retains its output after the notebook session ends. Check the run status and the archive's selection and metadata before interpreting metrics. The [results gallery](../../docs/results-gallery.md) shows charts from the recorded runs.
+
+## Notebook map
+
+| Notebook | Purpose |
+| --- | --- |
+| [Two GPU validation](covtris_dual_gpu_validation.ipynb) | Compare configurations on the validation split |
+| [Stratified evaluation](covtris_dual_gpu_evaluation.ipynb) | Run the selected test sample with a recorded deadline |
+| [Answer reliability](covtris_answer_reliability.ipynb) | Check selected model and live routes |
+| [Quality smoke](covtris_quality_smoke.ipynb) | Run a small synthetic regression set |
+| [Single device benchmark](covtris_rag_benchmark.ipynb) | Run the checkpointed benchmark on one device |
+
 ## Two-GPU validation
 
 Open `covtris_dual_gpu_validation.ipynb` in Kaggle, enable Internet and select a two-GPU accelerator. Use **Save & Run All (Commit)** for a saved version with files. Quick Save does not execute the notebook from scratch.
