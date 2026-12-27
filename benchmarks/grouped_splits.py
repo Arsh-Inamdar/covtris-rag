@@ -140,7 +140,9 @@ def make_manifest(cases: list[dict], digest: str, fraction: float, seed: int) ->
 def apply_manifest(cases: list[dict], dataset: Path, manifest: Path) -> list[dict]:
     validate_cases(cases)
     data = json.loads(manifest.read_text(encoding="utf-8"))
-    if data.get("schema") != SCHEMA or data.get("dataset_sha256_lf") != dataset_hash(dataset):
+    if data.get("schema") != SCHEMA or data.get("dataset_sha256_lf") != dataset_hash(
+        dataset
+    ):
         raise ValueError("Split manifest schema or dataset fingerprint does not match.")
     assignments = data.get("assignments", {})
     if set(assignments) != {str(c["id"]) for c in cases}:
@@ -166,9 +168,13 @@ def main() -> None:
     parser.add_argument("--seed", type=int, default=42)
     args = parser.parse_args()
     if args.output.exists():
-        parser.error("Output already exists. Choose a new path to preserve the frozen split.")
+        parser.error(
+            "Output already exists. Choose a new path to preserve the frozen split."
+        )
     cases = json.loads(args.dataset.read_text(encoding="utf-8"))
-    manifest = make_manifest(cases, dataset_hash(args.dataset), args.validation_fraction, args.seed)
+    manifest = make_manifest(
+        cases, dataset_hash(args.dataset), args.validation_fraction, args.seed
+    )
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
     print(json.dumps(manifest["split_counts"], sort_keys=True))

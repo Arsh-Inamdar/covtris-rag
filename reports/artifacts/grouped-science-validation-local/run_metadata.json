@@ -1,0 +1,117 @@
+{
+  "timestamp_utc": "2026-12-27T12:25:10.055218+00:00",
+  "run_fingerprint": "a69e3a3a72b3db7ebcfd51ec8689f23bfa7ed0ea522194b7bd925c749e7317b3",
+  "implementation_sha256": "92a4ba0c3b6f757c24d4cc9329cccfb34d904681dfe6741e5d1ae92b283cc699",
+  "partial_run": false,
+  "deadline_minutes": 15.0,
+  "mode": "ollama",
+  "dataset": "v2",
+  "split": "val",
+  "cases": 3,
+  "recorded_query_runs": 6,
+  "systems": [
+    "BaselineRAG",
+    "P1-COVTRIS-RAG"
+  ],
+  "corpus_file": "corpus_v2.json",
+  "corpus_sha256": "18e7d6fdf1886601",
+  "corpus_chunks": 36,
+  "eval_file": "eval_v2.json",
+  "eval_sha256": "87fbdb414e6852e7",
+  "split_manifest_sha256": "439349c9cb039e1b",
+  "dataset_validation_status_counts": {
+    "preliminary_author_curated_no_external_expert_review": 150
+  },
+  "dataset_category_counts": {
+    "grounded_valid": 50,
+    "false_premise": 50,
+    "low_coverage_abstain": 50
+  },
+  "retrieval_annotated_selected_cases": 2,
+  "retrieval_unlabeled_selected_cases": 1,
+  "cross_split_pair_ids": [],
+  "stratified_limit": 3,
+  "domains": "science",
+  "model": "qwen3:4b",
+  "model_revision_or_digest": "359d7dd4bcdab3d86b87d73ac27966f4dbb9f5efdfcc75d34a8764a09474fae7",
+  "embed_model": "nomic-embed-text:latest",
+  "embed_model_revision_or_digest": "0a109f422b47e3a30ba2b10eca18548e944e8a23073ee3f3e947efcf3c45e59f",
+  "num_ctx": 2048,
+  "temperature": 0.0,
+  "max_tokens": 768,
+  "seed": 42,
+  "transformers_load_in_4bit": null,
+  "model_load_seconds": 2.17,
+  "index_build_seconds": 7.355,
+  "evaluation_wall_seconds": 116.961,
+  "invocation_elapsed_seconds": 131.317,
+  "min_retrieval_score": 0.015,
+  "assistant_fallback": false,
+  "use_web_fallback": false,
+  "nli_audit": false,
+  "python_version": "3.14.3",
+  "packages": {
+    "torch": null,
+    "transformers": null,
+    "accelerate": null,
+    "qdrant-client": "1.21.0",
+    "pypdf": "7.4.2"
+  },
+  "os": "Windows 11",
+  "gpu_info": "NVIDIA GeForce RTX 3050 6GB Laptop GPU, 6144 MiB",
+  "hardware_before_evaluation": {
+    "cpu_model": "Intel64 Family 6 Model 151 Stepping 2, GenuineIntel",
+    "logical_cpu_count": 12,
+    "ram": {
+      "total_gib": 15.71,
+      "available_gib": 3.62
+    },
+    "gpu": {
+      "available": true,
+      "name": "NVIDIA GeForce RTX 3050 6GB Laptop GPU",
+      "memory_total_mib": 6144,
+      "memory_free_mib_at_capture": 2750,
+      "driver_version": "617.71",
+      "utilization_percent_at_capture": 0
+    }
+  },
+  "hardware_after_evaluation": {
+    "cpu_model": "Intel64 Family 6 Model 151 Stepping 2, GenuineIntel",
+    "logical_cpu_count": 12,
+    "ram": {
+      "total_gib": 15.71,
+      "available_gib": 2.95
+    },
+    "gpu": {
+      "available": true,
+      "name": "NVIDIA GeForce RTX 3050 6GB Laptop GPU",
+      "memory_total_mib": 6144,
+      "memory_free_mib_at_capture": 2744,
+      "driver_version": "617.71",
+      "utilization_percent_at_capture": 18
+    }
+  },
+  "process_memory_before_evaluation": {
+    "current_rss_bytes": 102576128,
+    "peak_rss_bytes": 105119744
+  },
+  "process_memory_after_evaluation": {
+    "current_rss_bytes": 102850560,
+    "peak_rss_bytes": 105119744
+  },
+  "gpu_usage_sampled_during_evaluation": {
+    "device_name": "NVIDIA GeForce RTX 3050 6GB Laptop GPU",
+    "memory_total_mib": 6144,
+    "device_memory_used_peak_mib": 3358,
+    "device_memory_free_min_mib": 2644,
+    "samples": 9,
+    "interval_seconds": 15.0,
+    "scope": "Whole GPU device; includes other processes and may be unavailable without nvidia-smi."
+  },
+  "backend_telemetry_after_evaluation": null,
+  "git": {
+    "commit": "722c0e9cd93ab7d1f9a00ca4b3eb6dc5de391ab3",
+    "branch": "maintenance/install-and-presentation",
+    "working_tree_dirty": true
+  }
+}

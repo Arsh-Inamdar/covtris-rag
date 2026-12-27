@@ -1,0 +1,32 @@
+[
+  {
+    "id": "demo_val_1", "split": "val", "pair_id": "fern_hours", "domain": "catalog",
+    "category": "grounded_valid", "expected_decision": "ANSWER", "supporting_evidence": ["demo_fern"],
+    "query": "When does the Fern Gallery open on weekdays?", "gold_answer": "10:00."
+  },
+  {
+    "id": "demo_val_2", "split": "val", "pair_id": "fern_hours", "domain": "catalog",
+    "category": "false_premise", "expected_decision": "REFUTE_PREMISE", "supporting_evidence": ["demo_fern"],
+    "query": "Why does the Fern Gallery open on Sundays?", "gold_answer": "It is closed on Sundays."
+  },
+  {
+    "id": "demo_val_3", "split": "val", "pair_id": null, "domain": "catalog",
+    "category": "low_coverage_abstain", "expected_decision": "ABSTAIN", "supporting_evidence": [],
+    "query": "What is the room temperature at the Fern Gallery?", "gold_answer": "Not specified."
+  },
+  {
+    "id": "demo_test_1", "split": "test", "pair_id": "reed_hours", "domain": "catalog",
+    "category": "grounded_valid", "expected_decision": "ANSWER", "supporting_evidence": ["demo_reed"],
+    "query": "What time does the Reed Gallery open on Sundays?", "gold_answer": "11:00."
+  },
+  {
+    "id": "demo_test_2", "split": "test", "pair_id": "reed_hours", "domain": "catalog",
+    "category": "false_premise", "expected_decision": "REFUTE_PREMISE", "supporting_evidence": ["demo_reed"],
+    "query": "Why does the Reed Gallery close at 17:00 on weekdays?", "gold_answer": "It closes at 16:00."
+  },
+  {
+    "id": "demo_test_3", "split": "test", "pair_id": null, "domain": "catalog",
+    "category": "low_coverage_abstain", "expected_decision": "ABSTAIN", "supporting_evidence": [],
+    "query": "What is the room temperature at the Reed Gallery?", "gold_answer": "Not specified."
+  }
+]

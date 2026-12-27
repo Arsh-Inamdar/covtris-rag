@@ -1,0 +1,12 @@
+{
+  "case_ids": [
+    "sci_v01",
+    "sci_v03",
+    "sci_v06"
+  ],
+  "systems": [
+    "BaselineRAG",
+    "P1-COVTRIS-RAG"
+  ],
+  "scope": "Science validation only; three cases per system."
+}

@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 330" role="img" aria-labelledby="title desc">
+  <title id="title">COVTRIS-RAG</title>
+  <desc id="desc">Local research workspace for question answering. A question passes through evidence review to a response decision.</desc>
+  <defs>
+    <pattern id="dots" width="18" height="18" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1" fill="#91a5d2" opacity=".23"/></pattern>
+  </defs>
+  <rect width="1120" height="330" rx="20" fill="#17233a"/>
+  <path d="M615 0H1100Q1120 0 1120 20V310Q1120 330 1100 330H615Z" fill="url(#dots)"/>
+  <path d="M605 0V330" stroke="#40516c" stroke-width="1"/>
+  <g font-family="Segoe UI, Arial, sans-serif">
+    <g transform="translate(48 37)">
+      <path d="M0 13L22 0 44 13 22 26Z" fill="#8295ff"/>
+      <path d="M0 22L22 35 44 22V29L22 42 0 29Z" fill="#7086ff"/>
+      <path d="M0 33L22 46 44 33V40L22 53 0 40Z" fill="#b0bbff"/>
+    </g>
+    <text x="108" y="61" font-size="14" font-weight="700" letter-spacing="2.5" fill="#aebcff">RESEARCH WORKSPACE</text>
+    <text x="44" y="153" font-size="68" font-weight="700" letter-spacing="-3.5" fill="#ffffff">COVTRIS-RAG</text>
+    <text x="49" y="202" font-size="24" fill="#e2e8f6">Question answering with evidence checks</text>
+    <text x="49" y="242" font-size="16" fill="#b1bfd6">Local models</text>
+    <circle cx="157" cy="236" r="2.5" fill="#ffbc79"/>
+    <text x="170" y="242" font-size="16" fill="#b1bfd6">Hybrid retrieval</text>
+    <circle cx="297" cy="236" r="2.5" fill="#ffbc79"/>
+    <text x="310" y="242" font-size="16" fill="#b1bfd6">Reproducible evaluation</text>
+    <g stroke="#8295c2" stroke-width="1.5" fill="none">
+      <path d="M848 89V111M848 203V225"/>
+      <path d="M843 106L848 111 853 106M843 220L848 225 853 220"/>
+    </g>
+    <g>
+      <rect x="696" y="38" width="304" height="51" rx="10" fill="#273752" stroke="#526483"/>
+      <circle cx="722" cy="63" r="12" fill="#465c91"/><text x="722" y="68" text-anchor="middle" font-size="13" font-weight="700" fill="#e0e7ff">1</text>
+      <text x="746" y="69" font-size="17" font-weight="600" fill="#ffffff">Question</text>
+      <rect x="665" y="112" width="366" height="91" rx="12" fill="#344773" stroke="#8295ff" stroke-width="1.5"/>
+      <circle cx="696" cy="142" r="12" fill="#7086ff"/><text x="696" y="147" text-anchor="middle" font-size="13" font-weight="700" fill="#10192c">2</text>
+      <text x="720" y="148" font-size="18" font-weight="700" fill="#ffffff">Evidence review</text>
+      <text x="720" y="176" font-size="14" fill="#c5d0ff">Retrieve · check coverage</text>
+      <rect x="696" y="226" width="304" height="65" rx="10" fill="#273752" stroke="#526483"/>
+      <circle cx="722" cy="250" r="12" fill="#815d3f"/><text x="722" y="255" text-anchor="middle" font-size="13" font-weight="700" fill="#ffe2c2">3</text>
+      <text x="746" y="251" font-size="17" font-weight="600" fill="#ffffff">Decision</text>
+      <text x="746" y="274" font-size="13" fill="#b8c6de">Answer · correct · abstain</text>
+    </g>
+  </g>
+</svg>

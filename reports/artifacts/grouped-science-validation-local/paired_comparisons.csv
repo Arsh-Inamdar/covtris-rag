@@ -1,0 +1,2 @@
+comparison,paired_queries,resampled_groups,accuracy_difference,ci95_low,ci95_high,two_sided_p,bootstrap_repetitions,resampling_unit
+P1-COVTRIS-RAG - BaselineRAG,3,2,0.6666666666666666,0.5,1.0,0.0004998750312421895,4000,pair_id cluster where available; otherwise query id

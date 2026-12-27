@@ -34,6 +34,7 @@ from src.backend_factory import (
 )
 from benchmarks.metrics import summarize_benchmark
 from benchmarks.grouped_splits import apply_manifest
+from benchmarks.dataset_intake import inspect_dataset
 from benchmarks.visualization import write_benchmark_figures
 from src.config import LegalRAGConfig
 from src.llm_client import LLMBackend, MockLLMClient, OllamaClient
@@ -1179,7 +1180,9 @@ def select_stratified_cases(cases: List[Dict], target_n: int) -> List[Dict]:
 def main() -> None:
     parser = argparse.ArgumentParser(description="Evaluate Traditional RAG, Baseline RAG, Qin25-Premise, FVA-RAG, and PRISM-RAG.")
     parser.add_argument("--mode", choices=["mock", "ollama", "transformers"], default="mock")
-    parser.add_argument("--dataset", choices=["gdpr", "multidomain", "v2"], default="gdpr")
+    parser.add_argument("--dataset", choices=["gdpr", "multidomain", "v2", "custom"], default="gdpr")
+    parser.add_argument("--corpus-file", type=Path, help="Passage JSON for --dataset custom")
+    parser.add_argument("--eval-file", type=Path, help="Question JSON for --dataset custom")
     parser.add_argument("--split", choices=["all", "val", "test"], default="all")
     parser.add_argument("--split-manifest", type=Path, help="Optional frozen group split manifest for v2")
     parser.add_argument("--domains", default="", help="Optional comma-separated domain filter")
@@ -1225,8 +1228,12 @@ def main() -> None:
     random.seed(args.seed)
     if args.calibrate and args.split != "val":
         parser.error("--calibrate is validation-only; run with --split val and evaluate once on test afterward.")
-    if args.split_manifest and args.dataset != "v2":
-        parser.error("--split-manifest requires --dataset v2.")
+    if args.split_manifest and args.dataset not in {"v2", "custom"}:
+        parser.error("--split-manifest requires --dataset v2 or custom.")
+    if args.dataset == "custom" and not (args.corpus_file and args.eval_file):
+        parser.error("--dataset custom requires --corpus-file and --eval-file.")
+    if args.dataset != "custom" and (args.corpus_file or args.eval_file):
+        parser.error("Custom files require --dataset custom.")
 
     out_dir = Path(args.output_dir)
     if not out_dir.is_absolute():
@@ -1270,7 +1277,15 @@ def main() -> None:
         disable_thinking=not args.think,
         enable_web_fallback=args.web_fallback,
     )
-    if args.dataset == "v2":
+    if args.dataset == "custom":
+        corpus_file = args.corpus_file.resolve()
+        eval_file = args.eval_file.resolve()
+        try:
+            inspect_dataset(corpus_file, eval_file, allow_overlap=bool(args.split_manifest))
+        except (OSError, ValueError, KeyError, TypeError) as exc:
+            parser.error(f"Invalid custom dataset: {exc}")
+        cache_file = PROJECT_ROOT / "data" / (".embed_cache_custom_" + _file_sha256(corpus_file) + ".json")
+    elif args.dataset == "v2":
         corpus_file = PROJECT_ROOT / "data" / "corpus_v2.json"
         eval_file = PROJECT_ROOT / "data" / "eval_v2.json"
         cache_file = PROJECT_ROOT / "data" / ".embed_cache_v2.json"

@@ -11,6 +11,8 @@ The repository contains a working application, recorded evaluation artifacts and
 ## Research evidence
 
 - [x] Prepare a [group-separated diagnostic manifest](grouped-evaluation.md) for the existing questions.
+- [x] Provide [custom dataset intake](research-intake.md) and a two-rater review workflow.
+- [x] Rebuild the IEEE draft with related-work comparisons and review the PDF layout.
 - [ ] Collect independently authored held-out questions and freeze settings using validation data.
 - [ ] Obtain independent annotations for decisions, generated claims and cited evidence.
 - [ ] Run the group-separated evaluation and report sample sizes, uncertainty and errors.

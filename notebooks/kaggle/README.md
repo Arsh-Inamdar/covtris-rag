@@ -19,6 +19,7 @@ The committed version retains its output after the notebook session ends. Check 
 | --- | --- |
 | [Two GPU validation](covtris_dual_gpu_validation.ipynb) | Compare configurations on the validation split |
 | [Stratified evaluation](covtris_dual_gpu_evaluation.ipynb) | Run the selected test sample with a recorded deadline |
+| [Group-separated diagnostic](covtris_grouped_evaluation.ipynb) | Run the opt-in grouped split, starting with validation |
 | [Answer reliability](covtris_answer_reliability.ipynb) | Check selected model and live routes |
 | [Quality smoke](covtris_quality_smoke.ipynb) | Run a small synthetic regression set |
 | [Single device benchmark](covtris_rag_benchmark.ipynb) | Run the checkpointed benchmark on one device |
@@ -51,6 +52,12 @@ The leading-case limit is useful for wiring checks and is not a representative s
 Open `covtris_dual_gpu_evaluation.ipynb` and use **Save & Run All (Commit)** with T4 x2 and Internet. The configuration cell defaults to 48 cases, four selected domains, seed 42 and 150 minutes of evaluation per worker. The two workers run concurrently. Model loading and export add time, so three hours is an estimate. Change `TEST_CASES` and `EVALUATION_MINUTES` before committing if needed. The default selection balances the three decision categories within each selected domain. The ZIP includes `selection.json` with the planned IDs. A deadline-limited result is labeled partial and is saved for inspection.
 
 Freeze model and evaluation settings using validation before testing. The original split has related cases across validation and test, and some test results have already been examined. Treat this sample as exploratory.
+
+## Group-separated diagnostic
+
+Open `covtris_grouped_evaluation.ipynb`, select two GPUs and use **Save & Run All**. The default runs 24 validation cases across four domains with a 150-minute deadline per worker. Set `COVTRIS_PROJECT_REF` to a full commit hash to repeat an exact code revision. To run the test split, set `SPLIT = "test"`, choose `CASES` and set `VALIDATION_FROZEN = True` after freezing settings. The existing questions have already been used in development, so this is a diagnostic study.
+
+The committed Output includes the selected cases, worker records, tables, plots and a ZIP when the run completes. Check the exit status and partial-run flag. See [grouped evaluation](../../docs/grouped-evaluation.md) for interpretation.
 
 ## Other notebooks
 

@@ -1,0 +1,7 @@
+system,annotated_queries,unlabeled_queries_excluded,cutoff,precision,recall,hit_rate,ndcg,mrr
+BaselineRAG,2,1,@1,1.0,1.0,1.0,1.0,1.0
+BaselineRAG,2,1,@3,0.3333333333333333,1.0,1.0,1.0,1.0
+BaselineRAG,2,1,@5,0.2,1.0,1.0,1.0,1.0
+P1-COVTRIS-RAG,2,1,@1,1.0,1.0,1.0,1.0,1.0
+P1-COVTRIS-RAG,2,1,@3,0.3333333333333333,1.0,1.0,1.0,1.0
+P1-COVTRIS-RAG,2,1,@5,0.2,1.0,1.0,1.0,1.0

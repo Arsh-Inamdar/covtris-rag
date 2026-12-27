@@ -29,7 +29,7 @@ SVG figures show policy accuracy, ablation results, domain breakdowns, retrieval
 
 Fifteen non-empty question groups cross the existing validation/test boundary, covering 45 cases. Grouping bootstrap samples does not remove that overlap. The dataset lacks independent expert review. Before publication, create a group-separated split, obtain independent source and claim annotations, freeze configurations using validation, then evaluate on the held-out test set. Report sample sizes, uncertainty and all failures.
 
-An opt-in [group-separated diagnostic manifest and review protocol](grouped-evaluation.md) are now available. The manifest reuses the existing questions, so it does not establish performance on an unseen test set. No new model scores or human ratings have been recorded for it.
+An opt-in [group-separated diagnostic manifest and review protocol](grouped-evaluation.md) are available. A [three-case local validation diagnostic](../reports/local-grouped-science-validation.md) checks the new path. The manifest reuses existing questions and no independent human ratings have been recorded.
 
 ## Stratified test evaluation
 

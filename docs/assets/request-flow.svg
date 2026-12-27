@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 270" role="img" aria-labelledby="title desc">
+  <title id="title">COVTRIS request flow</title>
+  <desc id="desc">A request is routed to a source. Corpus requests use hybrid retrieval and coverage checks before an answer, correction, or abstention.</desc>
+  <rect width="1120" height="270" rx="18" fill="#17233a"/>
+  <g font-family="Segoe UI, Arial, sans-serif">
+    <text x="30" y="36" fill="#aebcff" font-size="13" font-weight="700" letter-spacing="2">CORPUS REQUEST FLOW</text>
+    <g stroke="#8094bd" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M236 128H272M268 123L273 128 268 133M507 128H543M539 123L544 128 539 133M778 128H814M810 123L815 128 810 133"/>
+    </g>
+    <g>
+      <rect x="30" y="64" width="206" height="129" rx="12" fill="#263651" stroke="#4e6385"/>
+      <text x="48" y="91" fill="#aebcff" font-size="13" font-weight="700">01</text>
+      <text x="48" y="123" fill="#ffffff" font-size="20" font-weight="700">Route</text>
+      <text x="48" y="152" fill="#c3d0e7" font-size="15">Select the source</text>
+      <rect x="273" y="64" width="234" height="129" rx="12" fill="#263651" stroke="#4e6385"/>
+      <text x="291" y="91" fill="#aebcff" font-size="13" font-weight="700">02</text>
+      <text x="291" y="123" fill="#ffffff" font-size="20" font-weight="700">Retrieve</text>
+      <text x="291" y="152" fill="#c3d0e7" font-size="15">BM25 + dense ranking</text>
+      <rect x="544" y="64" width="234" height="129" rx="12" fill="#344773" stroke="#8295ff" stroke-width="1.5"/>
+      <text x="562" y="91" fill="#b9c5ff" font-size="13" font-weight="700">03</text>
+      <text x="562" y="123" fill="#ffffff" font-size="20" font-weight="700">Verify</text>
+      <text x="562" y="152" fill="#d5defd" font-size="15">Coverage and premises</text>
+      <rect x="815" y="64" width="275" height="129" rx="12" fill="#263651" stroke="#4e6385"/>
+      <text x="833" y="91" fill="#ffbc79" font-size="13" font-weight="700">04</text>
+      <text x="833" y="123" fill="#ffffff" font-size="20" font-weight="700">Respond</text>
+      <text x="833" y="152" fill="#c3d0e7" font-size="15">Answer, correct or abstain</text>
+    </g>
+    <text x="30" y="230" fill="#b6c5dd" font-size="15">Document, workspace and live-source requests follow their own routes. Source labels remain visible in the workspace.</text>
+  </g>
+</svg>

@@ -1,0 +1,38 @@
+name: Clean installation
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  install:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest, macos-latest]
+        python: ["3.10", "3.12"]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Install on Windows
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: .\setup.ps1 --no-launch --skip-models
+      - name: Install on macOS and Linux
+        if: runner.os != 'Windows'
+        shell: bash
+        run: bash setup.sh --no-launch --skip-models
+      - name: Inspect the environment
+        run: python -m src.launcher --doctor --mock
+      - name: Start and exercise the mock workspace
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: .\.venv\Scripts\python.exe scripts/smoke_install.py
+      - name: Start and exercise the mock workspace
+        if: runner.os != 'Windows'
+        shell: bash
+        run: .venv/bin/python scripts/smoke_install.py

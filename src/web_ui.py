@@ -988,7 +988,7 @@ def main() -> int:
     state = AppState(mode=args.mode, config=config, dataset=args.dataset, multi_user=args.multi_user)
     server = _COVTRISHTTPServer((args.host, args.port), make_handler(state))
     server.managed = args.managed
-    print(f"Console & API live at: http://{args.host}:{args.port}", flush=True)
+    print(f"Console & API live at: http://{args.host}:{server.server_port}", flush=True)
     if args.open_browser:
         import webbrowser
         webbrowser.open(f"http://{args.host}:{server.server_port}")

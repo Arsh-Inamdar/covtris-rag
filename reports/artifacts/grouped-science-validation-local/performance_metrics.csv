@@ -1,0 +1,3 @@
+system,queries,mean_latency_ms,p50_latency_ms,p95_latency_ms,query_throughput_per_second,generation_tokens,generation_seconds,generation_tokens_per_second,gpu_peak_memory_allocated_bytes
+BaselineRAG,3,14266.586666666668,14343.9,17440.18,0.07009385099355697,,,,
+P1-COVTRIS-RAG,3,24646.923333333336,23695.02,42658.67,0.040573015401381404,,,,

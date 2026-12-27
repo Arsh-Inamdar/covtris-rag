@@ -14,6 +14,20 @@ flowchart LR
 
 Use the mock option for a model-free preview. The live workspace requires the models and a running Ollama service.
 
+## Installation check
+
+Run `.\setup.ps1 --doctor` on Windows or `bash setup.sh --doctor` on macOS and Linux. The check makes no installations. It checks the environment, dependency consistency and the two default models. Add `--mock` to skip the model check. A nonzero exit code means the check needs attention.
+
+To exercise the workspace in an isolated temporary copy, run
+
+```powershell
+.\.venv\Scripts\python.exe scripts/smoke_install.py
+```
+
+Use `.venv/bin/python scripts/smoke_install.py` on macOS or Linux. Add `--live` to load the installed Ollama models and submit one corpus question. The first live run can take several minutes while passages are indexed. The smoke check verifies startup and response delivery. It does not establish answer accuracy.
+
+The [clean installation workflow](../.github/workflows/install.yml) runs the setup and mock smoke check on Windows, macOS and Linux with Python 3.10 and 3.12. Its GitHub Actions results provide the current status for those environments. Ollama installation and model availability depend on the device.
+
 ## Requirements
 
 Install Python 3.10 or newer, Git and Ollama. Start Ollama before launching live mode. The default models are `qwen3:4b` for answers and `nomic-embed-text` for embeddings. Allow several gigabytes for models and additional space for the Python environment and workspace data.
@@ -39,6 +53,8 @@ bash setup.sh
 ```
 
 Use `bash setup.sh --mock` for a model-free preview. Use `bash setup.sh --no-launch --skip-models` to install Python dependencies only. Windows accepts the same flags with `.\setup.ps1`.
+
+On Linux, install your distribution's Python virtual-environment package if `venv` or `ensurepip` is unavailable. On Windows, the launcher checks `python` and the Python launcher for a supported interpreter.
 
 ## Workspace settings
 

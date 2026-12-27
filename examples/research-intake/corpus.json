@@ -1,0 +1,30 @@
+[
+  {
+    "chunk_id": "demo_fern",
+    "article": "Fern Gallery catalog 1",
+    "title": "Fern Gallery opening hours",
+    "clause_type": "rule",
+    "text": "The fictional Fern Gallery opens at 10:00 on weekdays and closes at 17:00. It is closed on Sundays."
+  },
+  {
+    "chunk_id": "demo_fern_store",
+    "article": "Fern Gallery catalog 2",
+    "title": "Fern Gallery collection storage",
+    "clause_type": "rule",
+    "text": "The fictional Fern Gallery stores its pressed leaf collection in cabinet C. The catalog gives no room temperature."
+  },
+  {
+    "chunk_id": "demo_reed",
+    "article": "Reed Gallery catalog 1",
+    "title": "Reed Gallery opening hours",
+    "clause_type": "rule",
+    "text": "The fictional Reed Gallery opens at 09:00 on weekdays and closes at 16:00. It opens at 11:00 on Sundays."
+  },
+  {
+    "chunk_id": "demo_reed_store",
+    "article": "Reed Gallery catalog 2",
+    "title": "Reed Gallery collection storage",
+    "clause_type": "rule",
+    "text": "The fictional Reed Gallery stores its pressed leaf collection in cabinet A. The catalog gives no room temperature."
+  }
+]
