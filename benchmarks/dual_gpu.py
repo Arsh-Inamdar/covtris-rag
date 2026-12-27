@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -12,6 +13,7 @@ import sys
 import time
 
 from benchmarks.combined_reporting import write_combined_research
+from benchmarks.grouped_splits import apply_manifest
 
 ROOT = Path(__file__).resolve().parents[1]
 GROUPS = (
@@ -48,6 +50,8 @@ def build_commands(args, output: Path):
         if args.mode == "transformers":
             command += ["--model", args.model, "--embed-model", args.embed_model]
             command += ["--load-in-4bit"] if args.four_bit else ["--no-load-in-4bit"]
+        if args.split_manifest:
+            command += ["--split-manifest", str(args.split_manifest)]
         if args.domains:
             command += ["--domains", args.domains]
         if args.stratified_limit:
@@ -62,7 +66,13 @@ def build_commands(args, output: Path):
     return commands
 
 
-def collect_metrics(output: Path):
+def load_cases(split_manifest: Path | None = None):
+    dataset = ROOT / "data" / "eval_v2.json"
+    cases = json.loads(dataset.read_text(encoding="utf-8"))
+    return apply_manifest(cases, dataset, split_manifest) if split_manifest else cases
+
+
+def collect_metrics(output: Path, split_manifest: Path | None = None):
     rows, metadata = [], []
     for i in range(2):
         folder = output / f"worker_{i}"
@@ -75,6 +85,7 @@ def collect_metrics(output: Path):
         "split",
         "corpus_sha256",
         "eval_sha256",
+        "split_manifest_sha256",
         "cases",
         "mode",
         "seed",
@@ -96,7 +107,7 @@ def collect_metrics(output: Path):
         writer = csv.DictWriter(f, fieldnames=list(rows[0]))
         writer.writeheader()
         writer.writerows(rows)
-    all_cases = json.loads((ROOT / "data" / "eval_v2.json").read_text(encoding="utf-8"))
+    all_cases = load_cases(split_manifest)
     selected_ids = set()
     for i in range(2):
         with (output / f"worker_{i}" / "results.jsonl").open(
@@ -150,6 +161,7 @@ def main():
         "--mode", choices=["transformers", "mock"], default="transformers"
     )
     parser.add_argument("--split", choices=["val", "test"], default="val")
+    parser.add_argument("--split-manifest", type=Path, help="Optional frozen group split manifest")
     parser.add_argument(
         "--domains", default="", help="Comma-separated domains to include"
     )
@@ -174,6 +186,10 @@ def main():
     )
     parser.add_argument("--resume", action="store_true")
     args = parser.parse_args()
+    if args.split_manifest:
+        if not args.split_manifest.is_absolute():
+            args.split_manifest = ROOT / args.split_manifest
+        args.split_manifest = args.split_manifest.resolve()
     devices = args.devices.split(",")
     if len(devices) != 2 or len(set(devices)) != 2 or not all(devices):
         parser.error("--devices needs two distinct visible device identifiers")
@@ -183,21 +199,14 @@ def main():
     output.mkdir(parents=True, exist_ok=True)
     from eval.run_eval import select_stratified_cases
 
-    cases = [
-        case
-        for case in json.loads(
-            (ROOT / "data" / "eval_v2.json").read_text(encoding="utf-8")
-        )
-        if case["split"] == args.split
-    ]
+    try:
+        all_cases = load_cases(args.split_manifest)
+    except (OSError, ValueError, KeyError) as exc:
+        parser.error(f"Invalid split manifest: {exc}")
+    cases = [case for case in all_cases if case["split"] == args.split]
     if args.domains:
         domains = {name.strip() for name in args.domains.split(",") if name.strip()}
-        available = {
-            case.get("domain")
-            for case in json.loads(
-                (ROOT / "data" / "eval_v2.json").read_text(encoding="utf-8")
-            )
-        }
+        available = {case.get("domain") for case in all_cases}
         if not domains or not domains <= available:
             parser.error("Unknown or empty domain selection.")
         cases = [case for case in cases if case.get("domain") in domains]
@@ -211,6 +220,7 @@ def main():
         "split": args.split,
         "domains": args.domains,
         "seed": args.seed,
+        "split_manifest_sha256": hashlib.sha256(args.split_manifest.read_bytes()).hexdigest() if args.split_manifest else None,
         "stratified_limit": args.stratified_limit,
         "leading_limit": 0 if args.stratified_limit else args.limit,
         "evaluation_deadline_minutes_per_worker": args.deadline,
@@ -248,7 +258,7 @@ def main():
             time.sleep(1)
         if any(p.returncode for p in processes):
             raise RuntimeError("A benchmark worker failed. Inspect worker logs.")
-        complete = collect_metrics(output)
+        complete = collect_metrics(output, args.split_manifest)
         print(f"Report: {output / 'combined_report.md'}")
         return 0 if complete else 2
     finally:

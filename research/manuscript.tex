@@ -1,4 +1,5 @@
 \documentclass[conference]{IEEEtran}
+\usepackage[T1]{fontenc}
 \usepackage{cite}
 \usepackage{amsmath,amssymb}
 \usepackage{booktabs}
@@ -43,6 +44,10 @@ Selective classification allows a system to withhold a prediction when confidenc
 
 \subsection{Falsification-oriented retrieval}
 FVA-RAG frames retrieval as a search for evidence that could disconfirm a draft answer \cite{ravishankara}. COVTRIS-RAG also searches for counter-evidence, but checks corpus coverage before deciding whether to answer or correct a premise. Our comparator is a local FVA-RAG-style implementation, not an independent reproduction of the paper's full method. The reported difference therefore applies to these implementations and their shared evaluation setup.
+
+Qin et al. verify logical premises before generation using retrieved evidence \cite{qinpremise}. We examine a three-way response policy with an explicit coverage check. CoBiT measures confirmation bias using minimally perturbed scientific claims and counterclaims \cite{cobit}. Its stage-specific evaluation motivates testing retrieval and generation separately.
+
+Legal RAG Bench separates retrieval and generation effects using expert-crafted questions and supporting passages \cite{legalragbench}. Its larger collection highlights the limits of our retrieval results. A group-separated manifest is prepared for future evaluation; the existing questions have already been used in development.
 
 \section{System Design}
 \subsection{Workspace and request flow}
@@ -397,7 +402,7 @@ The baselines are local configurations under a shared runner. In particular, FVA
 
 The runs also used different code revisions: validation used \texttt{67af3e0}, the stratified test used \texttt{833b624}, and the later reliability check used \texttt{682998e}. Their results are reported separately. The later four-case Kaggle check uses a different revision and workload. It is not pooled with the 48-case experiment. The repository and run artifacts provide the recorded settings and outputs \cite{validation,project,reliability}.
 
-A stronger follow-up should put each related-question group in one partition, add independently authored questions, and evaluate claims as well as decision labels. Reviewers should label whether each claim is supported, contradicted, or unresolved, whether its citation points to supporting text, and whether each part of the question is answered. The updated application routes for documents, workspace settings, and live information also need their own dated evaluation. The 48-case corpus experiment does not measure them.
+A follow-up should add independently authored questions and evaluate claim support, citation correctness and answer completeness. Document, workspace and live-information routes need separate dated evaluations.
 
 \section{Conclusion}
 COVTRIS-RAG combines hybrid retrieval with separate support and counter-evidence searches, a coverage-first tri-state policy, and a deterministic post-generation claim audit. In the recorded 48-case test, P1 matched 42 reference decision labels. The local FVA-RAG-style comparator matched 31, and the no-claim-audit ablation also matched 42. The traces expose both over-refutation and missed correction, while retrieval scores alone do not resolve those errors. This evidence supports a limited comparison of the tested configurations. A group-separated benchmark and independent claim-level review are still required to assess response grounding and broader reliability.

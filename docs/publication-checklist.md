@@ -10,7 +10,8 @@ The repository contains a working application, recorded evaluation artifacts and
 
 ## Research evidence
 
-- [ ] Assign related question groups to a single split and freeze settings using validation data.
+- [x] Prepare a [group-separated diagnostic manifest](grouped-evaluation.md) for the existing questions.
+- [ ] Collect independently authored held-out questions and freeze settings using validation data.
 - [ ] Obtain independent annotations for decisions, generated claims and cited evidence.
 - [ ] Run the group-separated evaluation and report sample sizes, uncertainty and errors.
 - [ ] Reassess the manuscript against the new outputs. Keep the recorded runs labeled by revision.

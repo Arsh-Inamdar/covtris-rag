@@ -33,6 +33,7 @@ from src.backend_factory import (
     create_transformers_backend,
 )
 from benchmarks.metrics import summarize_benchmark
+from benchmarks.grouped_splits import apply_manifest
 from benchmarks.visualization import write_benchmark_figures
 from src.config import LegalRAGConfig
 from src.llm_client import LLMBackend, MockLLMClient, OllamaClient
@@ -1180,6 +1181,7 @@ def main() -> None:
     parser.add_argument("--mode", choices=["mock", "ollama", "transformers"], default="mock")
     parser.add_argument("--dataset", choices=["gdpr", "multidomain", "v2"], default="gdpr")
     parser.add_argument("--split", choices=["all", "val", "test"], default="all")
+    parser.add_argument("--split-manifest", type=Path, help="Optional frozen group split manifest for v2")
     parser.add_argument("--domains", default="", help="Optional comma-separated domain filter")
     parser.add_argument("--suite", choices=["standard", "compare3", "paper", "all"], default="standard")
     parser.add_argument("--model", default=None)
@@ -1223,6 +1225,8 @@ def main() -> None:
     random.seed(args.seed)
     if args.calibrate and args.split != "val":
         parser.error("--calibrate is validation-only; run with --split val and evaluate once on test afterward.")
+    if args.split_manifest and args.dataset != "v2":
+        parser.error("--split-manifest requires --dataset v2.")
 
     out_dir = Path(args.output_dir)
     if not out_dir.is_absolute():
@@ -1282,6 +1286,14 @@ def main() -> None:
     chunks = load_legal_corpus(corpus_file)
     chunk_map = {c.chunk_id: c for c in chunks}
     all_cases = json.loads(eval_file.read_text(encoding="utf-8"))
+    split_manifest = args.split_manifest
+    if split_manifest:
+        if not split_manifest.is_absolute():
+            split_manifest = PROJECT_ROOT / split_manifest
+        try:
+            all_cases = apply_manifest(all_cases, eval_file, split_manifest)
+        except (OSError, ValueError, KeyError) as exc:
+            parser.error(f"Invalid split manifest: {exc}")
     if args.split != "all":
         cases = [c for c in all_cases if c.get("split", "all") == args.split]
     else:
@@ -1551,6 +1563,7 @@ def main() -> None:
         "cases": [case["id"] for case in cases],
         "corpus_sha256": _file_sha256(corpus_file),
         "eval_sha256": _file_sha256(eval_file),
+        "split_manifest_sha256": _file_sha256(split_manifest) if split_manifest else None,
         "systems": [label for label, _, _ in systems],
         "model": config.chat_model,
         "model_revision": model_revision,
@@ -1731,6 +1744,7 @@ def main() -> None:
             "corpus_chunks": len(chunks),
             "eval_file": eval_file.name,
             "eval_sha256": _file_sha256(eval_file),
+            "split_manifest_sha256": _file_sha256(split_manifest) if split_manifest else None,
             "dataset_validation_status_counts": validation_status_counts,
             "dataset_category_counts": category_counts,
             "retrieval_annotated_selected_cases": sum(bool(case.get("supporting_evidence")) for case in cases),

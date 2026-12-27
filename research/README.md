@@ -31,5 +31,6 @@ The script reads the recorded [validation metrics](../reports/artifacts/validati
 - [Stratified test report](../reports/kaggle-test-2026-12-22.md) covers 48 selected cases across ten configurations.
 - [Reliability report](../reports/kaggle-reliability-2026-12-22.md) covers four synthetic model cases and three direct or live checks on a later revision.
 - [Results gallery](../docs/results-gallery.md) pairs charts with their data. [Research methods](../docs/research-methods.md) explains the sampling and limitations.
+- [Group-separated evaluation and human review](../docs/grouped-evaluation.md) describes the prospective diagnostic and independent annotation protocol.
 
 The questions and labels were authored for the project, and related groups cross the original split. Decision agreement cannot establish claim-level factual accuracy. Independent annotations and a group-separated evaluation remain necessary for stronger conclusions. Review the author details, citations and venue requirements before submission.

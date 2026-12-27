@@ -88,6 +88,7 @@ See the [results gallery](docs/results-gallery.md) for the confusion matrix, abl
 | [Architecture](docs/architecture.md) | Request routes, retrieval, verification and storage |
 | [Results gallery](docs/results-gallery.md) | Recorded charts, metrics and interpretation |
 | [Research methods](docs/research-methods.md) | Dataset, comparison design and limitations |
+| [Group-separated evaluation](docs/grouped-evaluation.md) | Frozen diagnostic split and independent claim review |
 | [Kaggle notebooks](notebooks/kaggle/README.md) | Run settings, saved outputs and downloads |
 | [Research manuscript](research/README.md) | IEEE draft, build instructions and revision status |
 | [Publication checklist](docs/publication-checklist.md) | Remaining decisions and research work before submission |
