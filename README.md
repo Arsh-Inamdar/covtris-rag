@@ -90,6 +90,7 @@ See the [results gallery](docs/results-gallery.md) for the confusion matrix, abl
 | [Research methods](docs/research-methods.md) | Dataset, comparison design and limitations |
 | [Kaggle notebooks](notebooks/kaggle/README.md) | Run settings, saved outputs and downloads |
 | [Research manuscript](research/README.md) | IEEE draft, build instructions and revision status |
+| [Publication checklist](docs/publication-checklist.md) | Remaining decisions and research work before submission |
 
 The source lives in `src/` and the browser interface in `web/`. Evaluation code is in `benchmarks/` and `eval/`, datasets in `data/`, and recorded outputs in `reports/`. Automated checks live in `tests/`.
 

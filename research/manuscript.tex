@@ -1,177 +1,407 @@
 \documentclass[conference]{IEEEtran}
-\IEEEoverridecommandlockouts
 \usepackage{cite}
-\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{amsmath,amssymb}
 \usepackage{booktabs}
 \usepackage{array}
+\usepackage{graphicx}
 \usepackage{url}
-\usepackage{hyperref}
-
+\usepackage[hidelinks]{hyperref}
 \begin{document}
-
-\title{COVTRIS-RAG: Coverage-First Tri-State Verification with Balanced Counter-Evidence Retrieval for Resource-Constrained RAG}
-
+\title{COVTRIS-RAG: Coverage-First Tri-State Verification with Balanced Counter-Evidence Retrieval for Resource-Constrained Question Answering}
 \author{
 \IEEEauthorblockN{Arsh Inamdar}
-\IEEEauthorblockA{\textit{ZEAL Education Society's}\\
-\textit{ZEAL College of Engineering \& Research}\\
-Narhe, Pune, India}
+\IEEEauthorblockA{Zeal College of Engineering and Research\\Narhe, Pune, India}
 \and
 \IEEEauthorblockN{Kuldeep Girase}
-\IEEEauthorblockA{\textit{ZEAL Education Society's}\\
-\textit{ZEAL College of Engineering \& Research}\\
-Narhe, Pune, India}
+\IEEEauthorblockA{Zeal College of Engineering and Research\\Narhe, Pune, India}
 }
-
 \maketitle
-
 \begin{abstract}
-Retrieval-augmented generation (RAG) frequently emits fluent, unsupported answers when user queries embed false premises or request rules absent from the indexed collection---failures amplified under compact 4B local models inside 1,536-token windows. We present \textbf{COVTRIS-RAG} (\textit{COVerage-First TRI-State Retrieval-Augmented Generation}), a black-box pipeline that decomposes query presuppositions prior to generation, searches supportive ($Q^{+}$) and adversarial exception ($Q^{-}$) paths via hybrid BM25+dense fusion with adaptive lexical weighting, reserves balanced context slots across polarities, and enforces a strict \textit{coverage-first tri-state policy} (\textsc{Abstain} prior to \textsc{Refute\_Premise} and \textsc{Answer}). Complementary system hardening integrates disagreement-entropy telemetry, multi-factor web credibility filtering, and non-truncated full-answer streaming synthesis. Evaluated live on an RTX 3050 (6~GB VRAM, \texttt{qwen3:4b}, \texttt{nomic-embed-text:latest}, \texttt{num\_ctx=1536}) across our 36-chunk corpus and 150-item author-curated benchmark (under our pre-rename prototype build), core COVTRIS-RAG reaches \textbf{93.3\%} policy accuracy (28/30; 95\% Wilson CI [78.7\%, 98.2\%]) and \textbf{0.0511} AURC on validation ($N=30$), vs.\ \textbf{36.7\%} and \textbf{0.3108} for ConfidenceRAG, with 77.4\% vs.\ 72.4\% automated NLI support. On a deterministic stratified 30-case subset of the 120-case test pool, it reaches \textbf{90.0\%} accuracy (27/30; [74.4\%, 96.5\%]; \textbf{9/10} FPRR; \textbf{10/10} abstention; \textbf{7/10} pair exact match), vs.\ \textbf{33.3\%} for dense/hybrid baselines and \textbf{40.0\%} for a local FVA-RAG-style reproduction (2/10 FPRR, 0/10 abstention). Error analysis shows FVA-RAG-style misclassified 6/10 out-of-scope queries as \textsc{Refute\_Premise}, whereas COVTRIS-RAG over-refuted two valid contrastive queries and trades 29.78~s latency for abstention reliability. Live GPU re-benchmarking post-hardening, full 120-case runs, and expert legal annotation remain pending.
+This study examines whether a retrieval-augmented question-answering pipeline can distinguish supported requests, false premises, and questions the retrieved context cannot settle. COVTRIS-RAG searches for supporting and counter-evidence, checks coverage, and chooses among answering, premise correction, and abstention. On a 48-case stratified test from four domains, its decision matched the project reference on 42 cases (87.5\%). It matched 28 of 30 validation cases (93.3\%). The test compared ten configurations using Qwen3-4B-Instruct-2507 in 4-bit mode on two concurrent Tesla T4 workers. A local FVA-RAG-style comparator matched 31 labels, while the no-claim-audit ablation matched 42. The questions were project-authored, and related groups cross the original split. The results describe this implementation and sample. They do not establish claim-level factual accuracy or performance on an independent workload.
 \end{abstract}
-
 \begin{IEEEkeywords}
-retrieval-augmented generation, coverage-first gating, premise verification, selective prediction, abstention, compact language models.
+retrieval-augmented generation, selective prediction, evidence coverage, premise verification, reciprocal rank fusion
 \end{IEEEkeywords}
 
 \section{Introduction}
-Retrieval-augmented generation (RAG) grounds language-model outputs in retrieved passages~\cite{lewis2020rag}, yet retrieval alone does not verify whether evidence actually covers a question or validates its assumptions. Queries routinely embed false presuppositions or ask about omitted statutes, jurisdictions, or product specifications. Recent legal audits quantify this gap: \textit{Legal RAG Bench}~\cite{butler2026legalragbench} evaluates 4,876 criminal-law passages across 100 expert queries where retrieval misses dominate errors, while Das et al.~\cite{das2026legal} measure $\sim$10\%--50\% hallucination rates across eight legal RAG pipelines driven by false premises and failures to abstain.
+Retrieval-augmented generation (RAG) gives a language model passages selected from an external collection \cite{lewis}. Retrieval can find text about the right topic without finding evidence for the fact a question asks about. A second failure occurs when a question embeds an incorrect assumption: supporting passages may be retrieved, but the system still needs evidence that directly addresses that assumption. These cases call for different responses. A supported request should be answered, a contradicted premise should be corrected, and an unresolved request should be left open.
 
-Prior frameworks study pre-generation premise checking~\cite{qin2025hallucinate} and draft-first adversarial anti-context queries (FVA-RAG)~\cite{ravishankara2025fva}. On compact local hardware (4B quantized models inside 6~GB VRAM and \texttt{num\_ctx=1536}), ordering mistakes are expensive: drafting before checking corpus coverage lets models confuse missing documents with user-premise falsehoods, while pooling long statutory rules crowds out short exception clauses.
+COVTRIS-RAG orders its response stages around that distinction. It first searches for passages along support-oriented and counter-evidence-oriented paths, then checks whether the selected context covers the request, and only then chooses an answer, a premise correction, or an abstention. This design is intended for a local workspace with limited model and context resources. The study evaluates the corpus question-answering path. It does not treat document, live-web, or workspace-setting routes as part of the same benchmark.
 
-Our investigation addresses three research questions: (\textbf{RQ1}) Does coverage-first tri-state gating improve policy decisions over dense, hybrid, confidence-gated, and draft-first baselines under strict evidence defaults? (\textbf{RQ2}) How does its selective risk-coverage behavior compare with retrieval-confidence thresholding on validation data? (\textbf{RQ3}) What errors persist on minimal pairs, contrastive rules, and out-of-scope prompts?
+We ask three questions: (1) How often does the full configuration match reference decision labels compared with the recorded retrieval baselines and a local FVA-RAG-style implementation? (2) How do four component ablations change those decisions? (3) What retrieval and latency measurements accompany the observed results? The experiment uses a fixed, project-authored collection. Its answers are limited to that design.
 
-This paper contributes: (1) the \textbf{COVTRIS-RAG} architecture (superseding our internal working name \textit{PRISM-RAG} to eliminate naming collisions), combining balanced $Q^{+}/Q^{-}$ slot reservation, adaptive lexical specificity~\cite{girase2026certagate}, disagreement-entropy telemetry, web credibility/injection filtering, and full-answer synthesis without lossy tail summarization under strict defaults (\texttt{assistant\_fallback=False}); (2) live local-GPU validation ($N=30$, AURC sweep + LLM-NLI audit) and a stratified 30-case held-out test comparison; and (3) a diagnostic error analysis of draft-first false refutations and finite-sample contrastive over-refutations.
-
-\subsection{Study Scope}
-Regulatory compliance motivates the pipeline (GDPR, CCPA, HIPAA, NIST SP 800-63B, OWASP, FDIC/Reg~E/IRS rules), paired with clinical stewardship and physical-science sanity controls. Benchmarks disable open-web and model-memory fallbacks. Because \texttt{corpus\_v2.json} (36 chunks) and \texttt{eval\_v2.json} (150 items) are author-curated with source URLs prior to external legal-expert review, results measure a systems prototype rather than certified legal advice.
+The paper contributes an implementation of the coverage-first workflow, a paired comparison of ten configurations on a 48-case test selection, and error analysis based on the saved model traces. The reported test run is kept separate from later four-case reliability checks because those checks used a different code revision and workload. The validation, test and later reliability records are cited in \cite{validationpilot,validation,project,reliability}.
 
 \section{Related Work}
-Mechanistic hallucination detectors such as ReDeEP~\cite{sun2025redeep} and SIRG~\cite{hu2026sirg}, and token-uncertainty probes~\cite{ansari2026uncertainty}, inspect hidden attention heads or logits unavailable in black-box Ollama deployments. Closest black-box methods include Qin et al.'s pre-generation premise checks~\cite{qin2025hallucinate}, FVA-RAG's draft-first kill queries~\cite{ravishankara2025fva}, CoBiT's 707-pair confirmation-bias benchmark~\cite{wan2026cobit}, and CertaGate-RAG's adaptive lexical fusion and entropy telemetry concepts~\cite{girase2026certagate}. Our experiments evaluate a local prompt reproduction inspired by FVA-RAG rather than official external code (Table~\ref{tab:positioning}).
+\subsection{Retrieval and fusion}
+BM25 ranks passages using term frequency and document-length normalization \cite{robertson}. It tends to preserve exact wording such as names and identifiers, but can miss a paraphrase with little lexical overlap. Dense passage retrieval instead compares learned representations of questions and passages \cite{karpukhin}. Sentence encoders such as Sentence-BERT make this type of comparison practical \cite{reimers}. Semantic proximity can find a paraphrase, but does not show that the passage answers the specific question.
 
-\begin{table*}[t]
+Reciprocal rank fusion (RRF) combines ranked lists by rank rather than by raw score \cite{cormack}. This is useful when lexical and vector systems produce scores on different scales. Fusion changes which candidates are considered. It is not a support test. COVTRIS-RAG therefore uses the fused rank as an input to verification, not as evidence that a claim is true.
+
+\subsection{Selective prediction and attribution}
+Selective classification allows a system to withhold a prediction when confidence or evidence is inadequate \cite{geifman}. In this application, abstention is a separate action from premise correction: a missing passage does not prove that a premise is false. Attribution work also distinguishes attaching a citation from showing that the cited text supports a statement \cite{rashkin,liu}. RAGAs and ARES offer automated measures for retrieval and generated responses \cite{es,saad}. Such scores depend on the evaluator and should not replace inspection of the underlying evidence.
+
+\subsection{Falsification-oriented retrieval}
+FVA-RAG frames retrieval as a search for evidence that could disconfirm a draft answer \cite{ravishankara}. COVTRIS-RAG also searches for counter-evidence, but checks corpus coverage before deciding whether to answer or correct a premise. Our comparator is a local FVA-RAG-style implementation, not an independent reproduction of the paper's full method. The reported difference therefore applies to these implementations and their shared evaluation setup.
+
+\section{System Design}
+\subsection{Workspace and request flow}
+The application provides a browser workspace and a command-line entry point around a Python pipeline. A request arrives with the current question and available conversation context. A routing stage identifies whether the request concerns application settings, an uploaded document, the bundled corpus, current information or ordinary conversation. The route determines which information is available to the response stage.
+
+For a corpus question, the retriever ranks passages and prepares a bounded context. The verifier examines the question, relevant assumptions and selected evidence. The response stage receives the decision and associated passages. Source labels in the interface allow a reader to inspect the route and available evidence. A label records provenance of the route and does not certify every sentence in the answer.
+
+\begin{figure}[t]
 \centering
-\caption{Positioning COVTRIS-RAG Beyond Related Premise-Verification, Bias, and Legal RAG Literature}
-\label{tab:positioning}
-\begin{tabular}{@{}p{0.18\textwidth}p{0.25\textwidth}p{0.25\textwidth}p{0.25\textwidth}@{}}
-\toprule
-\textbf{Work} & \textbf{Core Mechanism / Scope} & \textbf{Observed Gap or Bias Mode} & \textbf{COVTRIS-RAG Incremental Addition} \\
-\midrule
-\textbf{FVA-RAG}~\cite{ravishankara2025fva} & Draft candidate, kill queries, pooled anti-context, dual adjudicator & Drafts prior to coverage gate; raw pooling crowds exceptions; weak OOS gate & Checks $\neg c \rightarrow \textsc{Abstain}$ strictly before contradiction and reserves $Q^{+}/Q^{-}$ slots \\
-\textbf{Don't Let It Hallucinate}~\cite{qin2025hallucinate} & Logical premise decomposition and pre-generation single-polarity verification & Lacks dedicated counter-evidence queries and validation Risk-Coverage sweeps & Pairs adversarial $Q^{-}$ exception queries with validation AURC thresholding~\cite{geifman2017selective} \\
-\textbf{CoBiT}~\cite{wan2026cobit} & 707 claim--counterclaim pairs; RBM and CBR bias diagnostics & Measures bias diagnostically rather than reserving retrieval budget slots & Counters majority-passage crowding via balanced packing and tracks \textbf{PairCons} \\
-\textbf{Legal RAG Bench}~\cite{butler2026legalragbench} \& \textbf{Das et al.}~\cite{das2026legal} & End-to-end criminal law QA (4,876 passages) and 8-system GDPR audits & Retrieval limits, false premises, and ``I don't know'' refusal failures persist & Separates \textsc{Refute\_Premise} vs.\ \textsc{Abstain} under strict closed-corpus defaults \\
-\bottomrule
-\end{tabular}
-\end{table*}
+\includegraphics[width=\columnwidth]{figures/architecture.pdf}
+\caption{Corpus workflow from support and counter searches through evidence selection and coverage checking.}
+\label{fig:architecture}
+\end{figure}
 
-\section{COVTRIS-RAG Architecture}
-Given query $q$, COVTRIS-RAG executes four modular stages inside \texttt{num\_ctx=1536} (\texttt{max\_tokens=640}, \texttt{temperature=0.0}):
+The workspace keeps local records for conversations, documents and goals. An uploaded document can be selected as the evidence source for a summary or a focused question. A workspace settings request can be answered from the active configuration. A general response without independently retrieved evidence is identified as such. For selected requests requiring current information, the application can use live sources when enabled.
 
-\subsection{Pre-Retrieval Presupposition Decomposition}
-A structured JSON decomposer extracts atomic presuppositions $P = \{p_1, \dots, p_m\}$, a neutral core question, supportive queries $Q^{+}$, and adversarial exception/contraindication queries $Q^{-}$. Plain document-summary prompts bypass LLM decomposition deterministically.
+\subsection{Evidence boundaries}
+Source selection matters because different requests have different evidence requirements. A document summary should represent the selected document broadly. A question about one paragraph can use a narrower set of passages. A question about a current event needs an appropriately dated source. A request about a saved workspace setting can be resolved from the running application state.
 
-\subsection{Dual-Polarity Retrieval with Adaptive Specificity}
-Both $Q^{+}$ and $Q^{-}$ query Okapi BM25 ($k_1=1.5$, $b=0.75$) plus a 768-dim cosine index fused via Reciprocal Rank Fusion ($k=60$). Extending RRF with Stage-0 concepts inspired by CertaGate-RAG~\cite{girase2026certagate}, \texttt{compute\_lexical\_specificity} derives query IDF concentration $\lambda(q)\in[0,1]$ and dynamically modulates lexical weight via logistic fusion $\alpha = \sigma(2\lambda - 0.5)$ (scaling lexical contribution in $[0.012, 0.022]$), while flagging temporal-recency queries. To prevent long statutory passages from crowding out brief exceptions under \texttt{num\_ctx=1536}, \texttt{select\_balanced\_evidence} reserves up to two supportive and two falsifying chunks inside 2,600--3,600 characters.
+The local corpus is finite. A retrieved passage may be the nearest available candidate even when the requested information is missing. COVTRIS therefore treats ranking as a proposal for verification. The source boundary is especially important for corrections, where an unsupported denial can be as misleading as an unsupported affirmative answer.
 
-\subsection{Coverage-First Tri-State Verification Policy}
-Let $s_{\max}(E)$, $l_{\max}(E)$, and $d_{\max}(E)$ denote top fused score, lexical overlap, and dense similarity over packed evidence $E$. Deterministic gates abstain prior to LLM verification when $s_{\max} < \tau$ (or $l_{\max}\le 0$ with $0 < d_{\max} < 0.35$). Otherwise the verifier outputs coverage $c\in\{\text{true},\text{false}\}$ and premise verdicts $s_i\in\{\textsc{Supported}, \textsc{Contradicted}, \textsc{Insufficient}\}$:
+\subsection{Implementation}
+The local application uses Ollama for model generation and embeddings in its default configuration. The answer model is Qwen3:4b and the embedding model is \texttt{nomic-embed-text}. The Qwen3 family is described in \cite{qwen}. The research runner also supports a separate model backend used for the recorded Kaggle experiments. Local runtime records are stored in the configured workspace folder, while versioned evaluation inputs remain in the source checkout.
+
+The implementation buffers the response for checks on incomplete output and missing parts. Output limits constrain generation, and the context window must accommodate both the prompt and generated text. An increase in the maximum output budget permits a longer response when needed. The request and selected context still influence how much text the model produces.
+
+\section{Coverage-First Method}
+\subsection{Problem definition}
+Let $q$ denote a question, $\mathcal{D}$ a collection of passages, and $E(q)\subseteq\mathcal{D}$ the bounded context selected for a response. The policy returns a decision $y$ in the set
+\[
+\mathcal{Y}=\{\textsc{Answer},\textsc{Refute\_Premise},\textsc{Abstain}\}.
+\]
+An answer requires evidence for the requested information. A premise correction requires evidence that contradicts an assumption necessary to answer as posed. Abstention indicates that the selected context cannot settle the request. These meanings depend on the scope of the question and the passages.
+
+The distinction between contradiction and missing support is important. A document that omits a policy does not establish that the policy is false. Similarly, a document describing a policy in one jurisdiction may fail to settle a question about another jurisdiction. The verifier must consider the scope of each source along with its topical similarity.
+
+\subsection{Hybrid candidate retrieval}
+The lexical retriever ranks passages using BM25. The dense retriever compares a query embedding with passage embeddings. For a query $q$, let $R_L(q)$ and $R_D(q)$ be the ranked lexical and dense lists. Their raw scores have different interpretations. RRF provides a position-based combination:
 \begin{equation}
-\pi(q, E) =
-\begin{cases}
-\textsc{Abstain}, & \text{if } s_{\max}<\tau \lor \neg c \lor (P\neq\emptyset \land \forall i, s_i=I), \\
-\textsc{Refute\_Premise}, & \text{else if } \exists i: s_i = C, \\
-\textsc{Answer}, & \text{otherwise.}
-\end{cases}
+s(d)=\sum_{r\in\{R_L,R_D\}:d\in r}\frac{1}{k+\operatorname{rank}_r(d)}.
+\label{eq:rrf}
 \end{equation}
-We also compute normalized binary Shannon disagreement entropy $H\in[0,1]$ across \textsc{Supported} vs.\ \textsc{Contradicted} verdicts for NLI diagnostics, and fixed an earlier post-generation truncation bug by preserving full grounded answers before delimiter tags rather than collapsing output into a trailing summary. An offline-tested web fallback optionally filters prompt injections and ranks candidates via credibility $\kappa(w)=0.50\cdot\text{auth}+0.25\cdot\text{date}+0.25\cdot\text{density}$ with peer corroboration.
+Here $k$ is a smoothing constant and ranks begin at one. A passage absent from a list contributes zero for that list. The score favors candidates appearing near the top of multiple lists. It remains a ranking signal, and the score alone gives no guarantee of support.
 
-\section{Experimental Design}
-\subsection{Data, Splits, and Provenance}
-Experiments run against \texttt{corpus\_v2.json} (36 chunks, SHA-256 \texttt{18e7d6fdf1886601}) and \texttt{eval\_v2.json} (150 items, SHA-256 \texttt{87fbdb414e6852e7}) across five domains and three label classes (\texttt{ANSWER}, \texttt{REFUTE\_PREMISE}, \texttt{ABSTAIN}):
-\begin{itemize}
-\item \textbf{Validation (\texttt{v2\_val}, $N=30$):} All 30 validation items (6/domain, 10/class, 4 minimal pairs), comparing \textbf{ConfidenceRAG} vs.\ core \textbf{COVTRIS-RAG} via AURC sweeps~\cite{geifman2017selective} and live LLM-NLI auditing.
-\item \textbf{Stratified Held-Out Test (\texttt{v2\_test}, $N=30$):} Deterministic stratified subset from the 120-case test pool via \texttt{select\_stratified\_cases} (6/domain, 10/class, 10 intact pairs), comparing \textbf{TraditionalRAG}, \textbf{BaselineRAG}, local prompt-reproduced \textbf{FVA-RAG-style}~\cite{ravishankara2025fva}, and core \textbf{COVTRIS-RAG} at floor $\tau=0.0150$.
-\end{itemize}
+For example, a passage ranked first in one list and fourth in the other receives a score of $1/(k+1)+1/(k+4)$. A passage occurring only at the top of one list receives $1/(k+1)$. This example illustrates how agreement can affect selection without calibrating raw scores. The actual pipeline also manages candidate selection and context capacity.
 
-\subsection{Hardware Runtime, Evaluation \& Code Status}
-All live GPU measurements ran on Windows~11, Python~3.14.3, RTX~3050 (6~GB VRAM), Ollama \texttt{qwen3:4b} (\texttt{temperature=0.0}, \texttt{disable\_thinking=true}, \texttt{num\_ctx=1536}), and \texttt{nomic-embed-text:latest} (64.67~min runtime). Crucially, Tables~\ref{tab:val}--\ref{tab:domain} record our pre-rename core prototype run prior to adaptive lexical fusion, entropy telemetry, web-credibility sanitization, and full-answer non-truncation; 31 unit/integration tests and mock \texttt{v2\_val} verification pass on the updated codebase, while live GPU re-benchmarking remains pending. Replacing naive overlap metrics that removed ``not'' and gave abstentions 1.0, we isolate abstention accuracy from non-abstaining lexical/citation support and live validation LLM-NLI checks; human claim audit rows remain unannotated.
+\subsection{Support and counter-evidence paths}
+The system constructs queries intended to locate support for the question and queries intended to expose exceptions or contradictions. We denote these intentions by $q^{+}$ and $q^{-}$. Each path contributes candidates to a bounded context. Reserving room for both paths reduces the chance that a large group of similar supporting passages occupies the entire context.
+
+The superscripts describe retrieval intent. A passage returned by $q^{-}$ may be irrelevant, and a passage returned by $q^{+}$ may contradict the premise. The verifier evaluates the actual text. This distinction is important when a question contains a false assumption that is repeated in an otherwise relevant passage.
+
+Query decomposition can help when the request contains several parts. A question asking for a condition, an exception and an example may require separate searches. Decomposition can also add latency and introduce paraphrases that drift from the original request. The no-decomposition configuration provides a direct comparison within the same experimental setup.
+
+\subsection{Coverage-first decision}
+The decision stage considers the question, selected passages and any relevant presuppositions. A conceptual description of the policy is
+\begin{equation}
+y(q,E)=
+\begin{cases}
+\textsc{Abstain}, & \text{coverage is insufficient},\\
+\textsc{Refute\_Premise}, & \text{a premise is contradicted},\\
+\textsc{Answer}, & \text{the request is supported}.
+\end{cases}
+\label{eq:policy}
+\end{equation}
+The expression summarizes the intended policy. Its predicates are estimated by the implementation and can be wrong. The ordering expresses the preference for establishing relevant coverage before making a correction. A correction should identify the contradicted assumption and state the supported alternative when the source establishes one.
+
+For an answerable request, a response should cover the requested parts using the supplied passages. For an uncovered request, a useful abstention identifies the missing information. In the interactive application, the response route also determines how the absence of external evidence is communicated. A general model response can be labeled unverified when that route is appropriate.
+
+\subsection{Response review}
+The post-generation claim auditor splits an answer into sentence-sized units, checks content-word overlap against the retrieved passages, and flags selected negation or antonym conflicts. The benchmark used this deterministic audit. Its run metadata records that the optional model-based NLI audit was disabled. These checks can identify some weakly grounded claims, but lexical overlap is not entailment and a sentence-level match does not establish full response quality. A4 disables the deterministic claim audit. P1 and A4 had the same decision count and confusion matrix on the test cases. This experiment found no decision-accuracy gain from that component. It did not test whether the audit improved wording or citation support.
+
+\subsection{Observed error traces}
+The saved test traces show why aggregate agreement alone is insufficient. In \texttt{clin\_t01}, a valid question about antibiotics for viral infections was labeled as a premise correction after the verifier treated a claim as contradicted. In \texttt{legal\_t15}, the reference called for a correction, but COVTRIS-RAG abstained after its coverage checks marked both premises insufficient. In \texttt{clin\_t10}, the trace recorded contradictory evidence for the false deadline premise, yet the final decision was abstention. The first case is an over-refutation. The latter two show missed corrections.
 
 \begin{table}[t]
+\caption{Examples of P1 decision errors in the saved 48-case test traces.}
+\label{tab:error-traces}
 \centering
-\caption{Held-Out Validation Results (\texttt{v2\_val}, $N=30$)}
-\label{tab:val}
-\begin{tabular}{@{}lcc@{}}
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.18\columnwidth}>{\raggedright\arraybackslash}p{0.27\columnwidth}>{\raggedright\arraybackslash}p{0.40\columnwidth}@{}}
 \toprule
-\textbf{Metric} & \textbf{ConfidenceRAG} & \textbf{COVTRIS-RAG*} \\
+Case & Reference $\rightarrow$ P1 & Trace-level observation\\
 \midrule
-PolicyAcc [95\% CI] & 36.7 [21.9, 54.5] & \textbf{93.3 [78.7, 98.2]} \\
-FPRR / Abstain / Valid & 0/10 $\cdot$ 1/10 $\cdot$ \textbf{10/10} & \textbf{9/10} $\cdot$ \textbf{10/10} $\cdot$ 9/10 \\
-Pair exact match & 0/4 (0.0\%) & \textbf{4/4 (100.0\%)} \\
-AnsLexOv / Cited & 36.0\% / 36.9\% & \textbf{36.6\%} / \textbf{51.2\%} \\
-LLM-NLI support & 72.4\% (54/94) & \textbf{77.4\%} (37/56) \\
-Validation AURC $\downarrow$ & 0.3108 & \textbf{0.0511} \\
-Mean latency & \textbf{12.06 s} & 28.65 s \\
+\texttt{clin\_t01} & Answer $\rightarrow$ Refute & Valid question over-refuted\\
+\texttt{legal\_t15} & Refute $\rightarrow$ Abstain & Premise checks marked insufficient\\
+\texttt{clin\_t10} & Refute $\rightarrow$ Abstain & Contradiction was recorded before abstention\\
 \bottomrule
 \end{tabular}
 \end{table}
 
-\begin{table*}[t]
+These are three of the six incorrect P1 decisions, selected to illustrate distinct trace patterns. They are not a representative sample of all user queries. The retained question, retrieved passages, verification JSON and final action should be reviewed together before assigning a cause to a system failure.
+
+\subsection{Context allocation}
+The context budget is shared by the instructions, question, conversation context, passages and generated output. Increasing the number of retrieved candidates can improve the chance of finding a relevant passage. It can also increase the amount of repeated material presented to the verifier. The selection stage therefore has two tasks, ranking candidates and deciding which candidates fit into the available context.
+
+Balanced allocation is motivated by cases where a short exception competes with many passages describing the general rule. Reserving space for counter-oriented candidates gives the verifier an opportunity to see the exception. A fixed reservation can also use space on an irrelevant candidate. The no-counter-evidence comparison tests the net effect of removing this path in the recorded setup.
+
+The selected passages retain source identifiers. These identifiers enable inspection of the evidence used for a response. An evaluation trace should distinguish all retrieved candidates from the subset actually included in the model context. Otherwise, a relevant passage in the ranked list can be mistaken for a passage the model had an opportunity to read.
+
+\subsection{Routing and follow-up questions}
+The interactive workspace supports requests whose answers originate in different places. A question about an uploaded file needs the contents of that file. A question about an active setting needs the running configuration. A question about a changing external fact needs a dated source when the application can obtain one. The routing stage identifies the appropriate information path and labels the resulting response.
+
+Follow-up questions may omit the subject of the request. For example, after a discussion of two retrieval methods, a user might ask which is better for exact names. The application needs the preceding exchange to resolve the comparison. A response that repeats an unrelated earlier passage can appear grounded while failing to answer the follow-up. Conversation tests should include such short references and verify that the resolved question retains the intended subject.
+
+General conversation can use a direct response. When the application answers from model knowledge without independent retrieval, it labels that provenance. The distinction matters because a user may interpret the word \textit{verified} as a claim about factual correctness. A source label should describe the route and the available evidence in terms that a reader can inspect.
+
+\section{Experimental Protocol}
+\subsection{Collection and case selection}
+The versioned collection contains 36 passages and 150 author-curated questions. The labels identify answerable questions, false-premise questions and cases with insufficient evidence. The validation selection contains 30 cases. The test experiment uses 48 cases selected from four domains, with 12 each from legal, clinical, finance and science material.
+
+The test selection balances the three decision categories within each selected domain. It is a subset of the available test pool. Questions are related by topic and wording, and 15 related groups cross the original validation and test boundary. This overlap limits the independence of the comparison. A future split should assign entire groups to one partition before selecting cases.
+
+The collection is useful for targeted engineering checks because it includes controlled changes in premises and coverage. Its size and authorship limit conclusions about natural queries. The label distribution was selected for comparison and should not be interpreted as the prevalence of false premises in real use.
+
+\subsection{Configurations}
+Table~\ref{tab:configs} describes the ten compared configurations. The model-only and conventional retrieval configurations provide reference points. The local FVA-RAG-style baseline seeks counter-context in a draft-oriented workflow. Four ablations remove decomposition, counter-evidence, coverage or claim auditing from the full system.
+
+\begin{table}[t]
+\caption{Compared configuration families.}
+\label{tab:configs}
 \centering
-\caption{Live Stratified Held-Out Test Comparison (\texttt{v2\_test}, $N=30$, $\tau=0.0150$; *Core Prototype Run Before Post-Rename Hardening)}
-\label{tab:test}
-\begin{tabular}{@{}lccccccr@{}}
+\begin{tabular}{ll}
 \toprule
-\textbf{System} & \textbf{PolicyAcc [95\% CI]} & \textbf{FPRR ($k/n$)} & \textbf{AbstainAcc ($k/n$)} & \textbf{ValidAcc ($k/n$)} & \textbf{PairMatch ($k/n$)} & \textbf{AnsLexOv / Cited$^{a}$} & \textbf{Avg (s)} \\
+Configuration & Main distinction\\
 \midrule
-TraditionalRAG & 33.3 [19.2, 51.2] & 0/10 (0.0\%) & 0/10 (0.0\%) & \textbf{10/10} (100.0\%) & 0/10 (0.0\%) & 38.2\% / 57.7\% & 11.72 \\
-BaselineRAG & 33.3 [19.2, 51.2] & 0/10 (0.0\%) & 0/10 (0.0\%) & \textbf{10/10} (100.0\%) & 0/10 (0.0\%) & 40.3\% / 47.4\% & \textbf{11.21} \\
-FVA-RAG-style & 40.0 [24.6, 57.7] & 2/10 (20.0\%) & 0/10 (0.0\%) & \textbf{10/10} (100.0\%) & 2/10 (20.0\%) & \textbf{48.9\%} / \textbf{61.1\%} & 27.66 \\
-\textbf{COVTRIS-RAG* (Ours)} & \textbf{90.0 [74.4, 96.5]} & \textbf{9/10} (90.0\%) & \textbf{10/10} (100.0\%) & 8/10 (80.0\%) & \textbf{7/10} (70.0\%) & \textbf{48.9\%} / 60.8\% & 29.78 \\
+B0 & Model only\\
+B1 & BM25 retrieval\\
+TraditionalRAG & Conventional retrieval\\
+BaselineRAG & Hybrid baseline\\
+FVA-RAG style & Local falsification workflow\\
+A1 & No decomposition\\
+A2 & No counter-evidence\\
+A3 & No coverage check\\
+A4 & No claim audit\\
+P1 & Full COVTRIS-RAG\\
 \bottomrule
-\multicolumn{8}{l}{\footnotesize $^{a}$Computed over non-abstaining responses only ($n=30$ baselines vs.\ $n=20$ COVTRIS*); FVA-RAG-style is a local prompt reproduction; human annotations pending.}
+\end{tabular}
+\end{table}
+
+All configurations operate on the same selected cases in each run. Differences in decision behavior can therefore be examined in paired comparisons. Configuration names describe the local implementation and should be read together with the archived settings. A baseline with the same name in another study may use different prompts, retrieval or decision extraction.
+
+\subsection{Model and execution settings}
+The Kaggle runs used Qwen3-4B-Instruct-2507 in 4-bit mode for generation and \texttt{all-MiniLM-L6-v2} for embeddings. The recorded seed was 42, the context setting was 4,096 tokens, the output limit was 768 tokens and temperature was zero. Two Tesla T4 workers processed different configurations concurrently. Validation produced 300 records and the stratified test produced 480 records.
+
+The validation and test runs used different project revisions. The later reliability check used another revision and a separate set of four synthetic model cases. Accordingly, the results are reported by run. The later check cannot establish that the full stratified experiment would reproduce unchanged on the later revision.
+
+The local application defaults differ from the Kaggle experiment in its model service and embedding backend. The local workspace is useful for interaction and debugging. The reported quantitative comparisons refer to the recorded Kaggle settings. A reproducible comparison should retain the model identifier, quantization, revision, corpus fingerprint and selected case list.
+
+\subsection{Metrics}
+For $N$ questions with reference decisions $y_i$ and predictions $\hat y_i$, decision agreement is
+\begin{equation}
+\operatorname{Acc}=\frac{1}{N}\sum_{i=1}^{N}\mathbf{1}[\hat y_i=y_i].
+\end{equation}
+Macro F1 is the unweighted mean of the class-specific F1 scores. A confusion matrix preserves which classes were confused. Decision agreement measures the selected action. A correct action can still be followed by an unsupported or incomplete answer.
+
+Retrieval recall at five measures the proportion of annotated relevant passages retrieved in the first five positions. Mean reciprocal rank averages the reciprocal position of the first relevant passage. Normalized discounted cumulative gain at five accounts for rank position. The test retrieval measurements cover 32 annotated cases. Cases without relevance annotations are excluded from those measurements.
+
+Latency is summarized using the mean, median and 95th percentile. The recorded values include the conditions of concurrent execution. Paired bootstrap comparisons use shared cases and resample related groups where available. Intervals describe variation under this design and cannot correct the original overlap between partitions.
+
+\subsection{Sampling and comparison design}
+The unit of comparison is a question evaluated under two configurations. Using the same cases prevents a difference in case difficulty from being confused with a difference in configuration. The reported test comparison uses the fixed selection recorded in the archive. A fresh random sample could have a different mix of easy and difficult cases.
+
+The test balances three reference decisions within each of four domains. This yields 16 cases per decision and 12 per domain. It makes the class-level comparison easy to interpret. A natural workload may contain many more answerable requests than false-premise requests, and its overall accuracy would weight the classes differently.
+
+Question groups contain related formulations about a shared underlying topic. Fifteen groups occur on both sides of the original validation and test boundary. This creates a risk that design choices made while inspecting validation cases also fit related test cases. Grouped resampling can reflect dependence within the test sample. It cannot remove information shared across the split.
+
+The experiment compares local configurations under a common model and evaluation framework. It does not compare independently optimized implementations of every published method. Prompt wording, candidate selection and the way a decision is extracted can all affect the outcome. A broader study should include independently maintained baselines and document their settings.
+
+\subsection{Interpreting the metrics}
+For class $c$, let $P_c$ and $R_c$ denote precision and recall. The class F1 is their harmonic mean when the denominator is nonzero. Macro F1 averages the class scores:
+\begin{equation}
+F_{\rm macro}=\frac{1}{|\mathcal{Y}|}\sum_{c\in\mathcal{Y}}\frac{2P_cR_c}{P_c+R_c}.
+\end{equation}
+The class counts are balanced in this test, yet macro F1 can differ from agreement because precision and recall respond differently to the distribution of errors. The confusion matrix is needed to see which actions are confused.
+
+For a query with a nonempty annotated relevant set $G_q$ and a ranked list $L_q$, recall at five is
+\begin{equation}
+\operatorname{Recall@5}(q)=\frac{|G_q\cap L_q^{(5)}|}{|G_q|}.
+\end{equation}
+Here $L_q^{(5)}$ contains the first five retrieved passages. The reported value averages over annotated queries. Mean reciprocal rank uses the first relevant position, and discounted gain weights earlier results more heavily. A high value indicates that the ranking placed annotated passages early. It does not directly measure whether the generated text is supported.
+
+The paired difference for two systems $a$ and $b$ can be written as
+\begin{equation}
+\Delta_{a,b}=\frac{1}{N}\sum_{i=1}^{N}\left(\mathbf{1}[\hat y_i^a=y_i]-\mathbf{1}[\hat y_i^b=y_i]\right).
+\end{equation}
+Resampling related groups preserves more of the dependence structure than treating all formulations as independent observations. The archived comparison reports 32 groups for the selected test. Intervals and two-sided values should be interpreted as exploratory given the number of comparisons and the shared origins of the questions.
+
+\subsection{Reproduction procedure}
+The source repository contains the versioned inputs and run documentation. The validation and test archives contain case selections, combined metrics and paired comparisons. The confusion-matrix records permit reconstruction of class-level counts. Readers should retain the original output archives when performing a rerun, because the current default configuration may differ from the historical experiment.
+
+Begin with the model-free orchestration check to confirm that the runner can assemble records and summaries. Then select the recorded revision, model identifier, embedding model, context and output settings. Record the execution environment and device allocation. A comparison should match question identifiers and configuration names before calculating aggregate differences.
+
+An exact repeat can still be affected by model revisions, library changes and numerical behavior. The run metadata therefore belongs with the results. A reproduction that changes hardware or revision should be labeled as a new run. The later four-case check in this study is reported separately for this reason.
+
+\section{Results}
+\subsection{Decision agreement}
+Table~\ref{tab:results} gives the recorded decision results \cite{validationpilot,validation,project}. The full system matched 28 of 30 validation decisions and 42 of 48 test decisions. Its test macro F1 was 0.874. The local FVA-RAG-style configuration matched 31 test decisions with macro F1 of 0.607. The four conventional configurations each matched 16 decisions. Their common accuracy reflects the balanced label distribution and their predicted decision behavior on these cases.
+
+\begin{table*}[t]
+\caption{Decision agreement across hosted validation revisions and the selected test. Counts are correct decisions.}
+\label{tab:results}
+\centering
+\begin{tabular}{lrrrr}
+\toprule
+Configuration & Val. 21 Dec. / 30 & Val. 22 Dec. / 30 & Test / 48 & Test F1\\
+\midrule
+B0 Model only & 10 & 10 & 16 & 0.167\\
+B1 BM25 & 10 & 10 & 16 & 0.167\\
+TraditionalRAG & 10 & 10 & 16 & 0.167\\
+BaselineRAG & 10 & 10 & 16 & 0.167\\
+FVA-RAG style & 16 & 16 & 31 & 0.607\\
+A1 No decomposition & 27 & 27 & 39 & 0.801\\
+A2 No counter-evidence & 28 & 28 & 39 & 0.807\\
+A3 No coverage & 25 & 25 & 38 & 0.786\\
+A4 No claim audit & 28 & 28 & 42 & 0.874\\
+P1 COVTRIS-RAG & 28 & 28 & 42 & 0.874\\
+\bottomrule
 \end{tabular}
 \end{table*}
 
-\section{Experimental Results}
-\subsection{Validation Calibration \& NLI Audit (\texttt{v2\_val})}
-Table~\ref{tab:val} summarizes validation calibration. ConfidenceRAG answered 29/30 prompts (10/10 valid, 0/10 FPRR, 1/10 AbstainAcc), yielding AURC = \textbf{0.3108} ($\tau^*=0.0380$, risk 0.4737 at 0.6333 coverage). Core COVTRIS-RAG classified 28/30 accurately (\textbf{93.3\%}; [78.7\%, 98.2\%]; 10/10 abstentions, 9/10 refutations, 4/4 pair exact matches), lowering AURC to \textbf{0.0511} across a flat plateau ($\tau\in[0.0,0.038]$ at 0.6333 coverage and 0.0526 risk). We retain $\tau=0.0150$ for test evaluation. Exploratory LLM-NLI claim support rose from 72.4\% (54/94) to \textbf{77.4\%} (37/56), and CitedSupport from 36.9\% to \textbf{51.2\%}.
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.78\textwidth]{figures/validation_test.pdf}
+\caption{Decision agreement for selected configurations on the 22 December validation run and the stratified test. The 21 December validation counts matched the 22 December counts.}
+\label{fig:validation-test}
+\end{figure*}
 
-\subsection{Stratified Held-Out Test Comparison (\texttt{v2\_test})}
-Table~\ref{tab:test} reports the 30-case stratified test run. Dense TraditionalRAG and hybrid BaselineRAG answered every prompt (33.3\% PolicyAcc; 0/10 FPRR, 0/10 AbstainAcc), consistent with our earlier 30-case pilot (\texttt{eval\_multidomain}, where both scored 33.3\% vs.\ 100.0\% for our system). FVA-RAG-style reached 40.0\% PolicyAcc (2/10 FPRR, 0/10 AbstainAcc, 27.66~s). Core COVTRIS-RAG reached \textbf{90.0\%} PolicyAcc ([74.4\%, 96.5\%]; 27/30), \textbf{90.0\%} FPRR (9/10), \textbf{100.0\%} AbstainAcc (10/10), and \textbf{70.0\%} PairMatch (7/10) at 29.78~s mean latency ($\sim$2.7$\times$ BaselineRAG). Across the five sampled domains (Table~\ref{tab:domain}, 6 cases/domain), it scored 100.0\% in Legal, Clinical, and Finance, 83.3\% in Science, and 66.7\% in Cybersecurity.
+The reported interval for full-system validation agreement was 83.9--100.0\%. The corresponding test interval was 78.7--95.6\%. The estimates are sensitive to individual cases. A change in one test decision shifts the percentage by approximately 2.1 points. The intervals reflect the recorded resampling procedure and the chosen sample.
+
+The paired difference between P1 and the local FVA-RAG-style baseline was 22.9 percentage points. The reported interval was 5.7--42.2 points across 32 resampled groups. The recorded two-sided value was approximately 0.010. This comparison is exploratory because the study examines several configurations and the data contain related cases. It does not establish performance on an independent population.
+
+The 21 December validation completed the same 30 selected cases across the ten configuration names \cite{validationpilot,validation}. Its aggregate decision counts match those of the 22 December validation. The runs used different recorded revisions, and equality in aggregate counts does not show that every case-level output was identical. The run records should remain distinct in replication work.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figures/decisions.pdf}
+\caption{Correct reference decisions in the 48-case test for selected configurations. The complete comparison appears in Table~\ref{tab:results}.}
+\label{fig:decisions}
+\end{figure}
+
+\subsection{Class-level behavior}
+Table~\ref{tab:confusion} preserves the full system's test confusion matrix. Of 16 answerable cases, 14 received an answer and two received a premise correction. Of 16 false-premise cases, 12 received a correction and four received an abstention. All 16 insufficient-evidence cases received an abstention. The distinction between the latter two outcomes accounts for four of the six errors.
 
 \begin{table}[t]
+\caption{P1 test confusion matrix. Rows are reference decisions and columns are predicted decisions.}
+\label{tab:confusion}
 \centering
-\caption{Per-Domain Test PolicyAcc (6 Cases/Domain; Descriptive)}
-\label{tab:domain}
-\begin{tabular}{@{}lccccc@{}}
+\begin{tabular}{lrrr}
 \toprule
-\textbf{System} & \textbf{Legal} & \textbf{Clinical} & \textbf{Finance} & \textbf{Science} & \textbf{Cyber} \\
+ & Answer & Refute & Abstain\\
 \midrule
-Traditional / Baseline & 33.3\% & 33.3\% & 33.3\% & 33.3\% & 33.3\% \\
-FVA-RAG-style & 50.0\% & 33.3\% & 33.3\% & 50.0\% & 33.3\% \\
-\textbf{COVTRIS-RAG*} & \textbf{100.0\%} & \textbf{100.0\%} & \textbf{100.0\%} & \textbf{83.3\%} & \textbf{66.7\%} \\
+Answer & 14 & 2 & 0\\
+Refute & 0 & 12 & 4\\
+Abstain & 0 & 0 & 16\\
 \bottomrule
 \end{tabular}
 \end{table}
 
-\subsection{Qualitative Error Analysis}
-Inspecting individual prediction traces clarifies why policy ordering determines hallucination behavior:
-\begin{itemize}
-\item \textbf{FVA-RAG-Style OOS False Refutations (0/10 AbstainAcc):} On 6 of 10 low-coverage queries (\texttt{legal\_t17}, \texttt{legal\_t18}, \texttt{sec\_t17}, \texttt{fin\_t17}, \texttt{sci\_t17}, \texttt{sci\_t18}), draft-first adjudication returned \textsc{Refute\_Premise}, mistaking missing corpus articles (e.g., LGPD Article~52, FASB ASC~842) for user-premise falsehood. On the remaining 4 OOS cases and 8 of 10 false premises, it collapsed to \textsc{Answer}.
-\item \textbf{Contrastive Valid Over-Refutation:} On grounded valid queries containing negative phrasing (\texttt{sec\_v02} SQL blacklisting; \texttt{sec\_t02} NIST SP 800-63B password-rotation bans; \texttt{sci\_t01} acoustic vacuum propagation), decomposition placed negative propositions in $P$ that the verifier labeled \textsc{Contradicted}, shifting \textsc{Answer} $\rightarrow$ \textsc{Refute\_Premise}.
-\item \textbf{Under-Refutation \& Conservative Abstention:} On \texttt{clin\_v03}, CDC contraindications were retrieved yet yielded $c=\text{false}$ (abstaining rather than refuting). Conversely, on \texttt{sec\_t13} (JWT JWS confidentiality vs.\ signing), partial keyword matches masked the false confidentiality premise (\textsc{Answer}).
-\end{itemize}
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.94\columnwidth]{figures/confusion.pdf}
+\caption{P1 confusion matrix on the 48-case test.}
+\label{fig:confusion}
+\end{figure}
 
-\section{Limitations and Future Work}
-Several limits scope our findings. First, due to 4B GPU latency (64.67~min combined), live test results cover a 30-case stratified subset under our pre-rename prototype; full 120-case live evaluation, post-hardening GPU re-runs (adaptive lexical weighting, non-truncated answer prompts), and isolated \texttt{COVTRIS-NoFalsify} / official external baselines~\cite{qin2025hallucinate,ravishankara2025fva} remain open. Second, neither the 36-chunk corpus nor \texttt{eval\_v2.json} has received independent domain-expert review. Third, \texttt{human\_claim\_audit.csv} annotations remain incomplete and no NLI audit ran on \texttt{v2\_test}. Finally, tri-state verification adds $\sim$2.7$\times$ latency overhead over BaselineRAG.
+The matrix suggests two different review tasks. The two over-refutations warrant inspection for contrastive wording or ambiguous scope. The four abstentions on false-premise cases warrant inspection for missing counter-evidence or an overly conservative decision. The matrix cannot identify which mechanism caused each error. That requires examining the selected passages, intermediate decisions and generated response for each case.
+
+\subsection{Comparison of error types}
+The conventional configurations predicted \textsc{Answer} for all 48 test cases in the recorded confusion matrices. Their 16 correct decisions correspond to the answerable class. Each also answered all 16 false-premise cases and all 16 insufficient-evidence cases. This behavior explains the common one-third agreement in a balanced test. The observation concerns the decision output of the local configurations and does not establish that every sentence in their generated responses was false.
+
+The local FVA-RAG-style configuration answered all 16 answerable cases. It corrected 11 of 16 false-premise cases and answered the remaining five. On the 16 insufficient-evidence cases, it answered one, corrected 11 and abstained on four. Thus, its most frequent error in this sample was to treat an uncovered request as a premise requiring correction. The full policy reduced that error in the recorded matrix, while introducing two corrections on answerable cases.
+
+The comparison illustrates the cost of a decision boundary. A policy that seeks contradictions can produce a correction when a question is valid. A policy that demands coverage can abstain when a correction would be justified. Selecting a policy for a particular application requires considering both error types and examining examples of each. The overall agreement score gives each case equal weight.
+
+The no-coverage variant answered seven insufficient-evidence cases, corrected 15 false-premise cases and answered 14 answerable cases. Its remaining decisions were two corrections on answerable cases, one abstention on a false-premise case and nine abstentions on insufficient-evidence cases. These counts show how an apparent gain in refutation can accompany a loss in abstention. They also explain why a single aggregate measure can hide a consequential change in behavior.
+
+\subsection{Ablations}
+The no-decomposition and no-counter-evidence configurations each matched 39 of 48 test decisions. Their macro F1 values differed slightly because the errors fell into different classes. The no-coverage configuration matched 38 cases. Its correct-abstention rate was 56.2\%, compared with 100\% for P1 in this sample. The no-coverage variant also achieved a higher false-premise refutation rate, 93.8\% versus 75.0\% for P1. This pattern shows the importance of examining class outcomes alongside aggregate agreement.
+
+The no-claim-audit variant tied P1 on the decision count and confusion matrix. Its paired agreement difference was zero in the recorded comparison. The experiment provides no evidence of an incremental decision benefit from claim auditing on these cases. A claim audit may still change response content, which the decision labels do not measure.
+
+The no-decomposition and no-counter-evidence variants each corrected nine of the 16 false-premise cases. The former also answered three false-premise cases, while the latter abstained on seven. Both correctly abstained on all 16 uncovered cases. Their equal agreement masks a difference in how they handle false premises. The no-decomposition version had three incorrect answers and four abstentions in that class, while the no-counter-evidence version had seven abstentions.
+
+On answerable cases, both variants matched 14 decisions and corrected two. These counts are identical to the full system's answerable row. A row-level match does not imply that the same individual questions were handled identically. Paired case records are needed to identify which questions changed and whether the differences cluster by topic.
+
+The paired interval for P1 minus no decomposition was 0.0--13.0 percentage points. The interval for P1 minus no counter-evidence was also 0.0--13.0 points. For no coverage, the interval was -4.0--22.7 points. These ranges include zero and should temper causal interpretations of the observed ranking. The experiments change components within a particular implementation and do not isolate every interaction.
+
+\subsection{Retrieval and latency}
+On 32 annotated test cases, P1 achieved recall at five of 0.9844, mean reciprocal rank of 0.9688 and normalized discounted cumulative gain at five of 0.9693. The conventional retrieval configurations also ranked annotated passages well. Their lower decision agreement shows why retrieval measurements and policy measurements should be reported separately. The measurements do not establish that all answer claims were supported.
+
+The test retrieval metrics apply to 32 cases with relevance annotations. They do not describe the 16 cases without such annotations. The full system's hit rate at five was 1.0 and precision at five was 0.2. With a short list containing one annotated relevant passage, a hit can yield precision of 0.2 even when recall is high. Interpretation depends on the number and completeness of the annotations.
+
+The comparison also depends on what is considered relevant. A passage can be topically relevant and still fail to resolve a premise. If an exception is not annotated, a ranking that retrieves it may receive no additional credit. Future annotation should distinguish topic relevance, support for the requested answer and contradiction of the question's assumptions. These relationships can then be measured at the point where the context is assembled.
+
+\begin{table}[t]
+\caption{Selected concurrent test latency measurements in seconds.}
+\label{tab:latency}
+\centering
+\begin{tabular}{lrrr}
+\toprule
+Configuration & Mean & P50 & P95\\
+\midrule
+BaselineRAG & 7.91 & 7.72 & 12.15\\
+FVA-RAG style & 33.12 & 24.16 & 63.69\\
+A1 & 23.42 & 27.26 & 49.36\\
+A2 & 29.63 & 38.40 & 62.74\\
+A3 & 39.77 & 40.33 & 70.59\\
+A4 & 29.83 & 37.27 & 62.39\\
+P1 & 29.76 & 36.82 & 61.92\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The full system averaged 29.76 seconds per test query under concurrent execution. The no-decomposition variant averaged 23.42 seconds. The workers ran different configurations on two Tesla T4 devices, so the measurements include the experimental conditions and possible contention. They cannot establish the isolated cost of a component. A controlled timing study should hold the hardware, batching, input length and workload constant.
+
+\subsection{Separate reliability checks}
+The later revision ran four synthetic model cases with no recorded errors and matched all four reference decisions. Median latency was 11.75 seconds and the 95th percentile was 16.22 seconds. The reported mean retrieval recall, lexical term coverage and citation recall were each 1.0 on these four cases. These figures describe a small diagnostic check \cite{reliability}.
+
+Three additional checks exercised workspace settings, a dated officeholder lookup and a Steam chart lookup. They used direct or live-source routes where applicable and do not measure Qwen generation quality. The later revision and workload differ from the 48-case test, so the results are reported separately.
+
+\begin{table}[t]
+\caption{Scope of the recorded evaluations.}
+\label{tab:run-types}
+\centering
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.30\columnwidth}>{\raggedright\arraybackslash}p{0.19\columnwidth}>{\raggedright\arraybackslash}p{0.35\columnwidth}@{}}
+\toprule
+Run & Cases & Purpose\\
+\midrule
+Kaggle validation & 30 & Ten configurations\\
+Kaggle stratified test & 48 & Ten configurations, four domains\\
+Later reliability check & 4 + 3 & Model and direct or live routes\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Discussion}
+\subsection{Decision behavior}
+P1 matched 42 of 48 reference labels, compared with 31 for the local FVA-RAG-style configuration and 16 for each conventional configuration. P1 corrected 12 of 16 false-premise cases and abstained on all 16 cases labeled as lacking evidence. It over-refuted two answerable cases and abstained on four false-premise cases. The result therefore reflects two different error costs: rejecting a valid question and failing to correct a premise the corpus contradicts.
+
+The no-claim-audit ablation also matched 42 cases and had the same confusion matrix. This comparison does not show an incremental gain in the decision label from the deterministic audit. It also does not answer whether auditing improves individual claims or citations, which the benchmark did not score with independent human judgments.
+
+\subsection{Retrieval and latency}
+P1's recall@5 of 0.9844 and MRR of 0.9688 were calculated on 32 cases with passage relevance annotations. The high retrieval scores did not prevent six decision errors. Relevance annotations identify passages judged useful for retrieval. They do not label whether every generated claim follows from those passages. Support, contradiction, and topical relevance need separate labels to explain this gap.
+
+P1 averaged 29.76 seconds per query, while A1 averaged 23.42 seconds. These measurements came from concurrent workers evaluating different configurations on two Tesla T4 devices. The 6.34-second difference is descriptive. It cannot be attributed to decomposition alone. Stage-level timing in isolated runs would be needed to estimate the cost of each component.
+
+\section{Limitations and Reproducibility}
+The corpus contains 36 passages, and the 150 questions and their labels were authored for this project. The 48-case test is a selected, balanced subset from four domains. Fifteen related question groups cross the original validation/test boundary, so the test cases are not fully independent of the development process. These properties limit generalization to natural user traffic or other collections.
+
+The baselines are local configurations under a shared runner. In particular, FVA-RAG is a prompt-based local comparator, not the original authors' implementation. The test run disabled web fallback and model-based NLI auditing. Its reference-label agreement and heuristic claim-audit fields must not be reported as human-verified factual accuracy. Independent, blinded claim annotation was not performed.
+
+The runs also used different code revisions: validation used \texttt{67af3e0}, the stratified test used \texttt{833b624}, and the later reliability check used \texttt{682998e}. Their results are reported separately. The later four-case Kaggle check uses a different revision and workload. It is not pooled with the 48-case experiment. The repository and run artifacts provide the recorded settings and outputs \cite{validation,project,reliability}.
+
+A stronger follow-up should put each related-question group in one partition, add independently authored questions, and evaluate claims as well as decision labels. Reviewers should label whether each claim is supported, contradicted, or unresolved, whether its citation points to supporting text, and whether each part of the question is answered. The updated application routes for documents, workspace settings, and live information also need their own dated evaluation. The 48-case corpus experiment does not measure them.
 
 \section{Conclusion}
-We presented \textbf{COVTRIS-RAG}, unifying pre-retrieval presupposition decomposition, dual-polarity balanced context packing, strict coverage-first tri-state policy ordering, adaptive Stage-0 lexical fusion~\cite{girase2026certagate}, disagreement-entropy telemetry, and non-truncated grounded synthesis for local 4B inference. On held-out validation ($N=30$) and a stratified test subset ($N=30$), the core pipeline raised policy accuracy to \textbf{93.3\%} (AURC \textbf{0.0511} vs.\ \textbf{0.3108}) and \textbf{90.0\%} with \textbf{100.0\%} out-of-scope abstention---avoiding both standard RAG's zero-abstention blind spot and draft-first FVA-RAG-style's 60\% out-of-scope false-refutation failure---at $\sim$2.7$\times$ latency cost. Subsequent engineering upgrades pass all 31 offline unit/integration checks; completing full 120-case live GPU runs post-hardening and external expert audits constitutes immediate next work.
-
-\section*{Acknowledgment}
-The authors thank faculty guides and mentors at ZEAL College of Engineering \& Research for feedback on evaluation rigor, selective calibration, and transparent failure reporting.
+COVTRIS-RAG combines hybrid retrieval with separate support and counter-evidence searches, a coverage-first tri-state policy, and a deterministic post-generation claim audit. In the recorded 48-case test, P1 matched 42 reference decision labels. The local FVA-RAG-style comparator matched 31, and the no-claim-audit ablation also matched 42. The traces expose both over-refutation and missed correction, while retrieval scores alone do not resolve those errors. This evidence supports a limited comparison of the tested configurations. A group-separated benchmark and independent claim-level review are still required to assess response grounding and broader reliability.
 
 \bibliographystyle{IEEEtran}
 \bibliography{references}
-
 \end{document}

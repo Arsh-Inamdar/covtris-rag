@@ -1,12 +1,10 @@
-# Research manuscript
+# IEEE research manuscript
 
-The manuscript is a working draft. Use the [results gallery](../docs/results-gallery.md) to inspect the recorded charts and [research methods](../docs/research-methods.md) to understand the evaluation scope before revising claims.
+The [manuscript PDF](manuscript.pdf) is the working IEEE conference draft. `manuscript.tex` is its editable source. It reports the recorded 30-case validation and 48-case stratified test, with later reliability checks described separately. `references.bib` contains the bibliography and `figures/` contains the vector figures used in the paper.
 
-`manuscript.tex` uses the IEEEtran conference class and `references.bib` holds the bibliography. The manuscript is a working draft with historical prototype results. Its claims and references need reconciliation with the newer Kaggle runs before submission.
+## Build the paper
 
-## Build
-
-Install a LaTeX distribution that includes IEEEtran, BibTeX and the packages imported in the manuscript. From this directory run
+Install a LaTeX distribution with IEEEtran and BibTeX. From this directory run
 
 ```text
 pdflatex manuscript.tex
@@ -15,13 +13,23 @@ pdflatex manuscript.tex
 pdflatex manuscript.tex
 ```
 
-The resulting PDF is `manuscript.pdf`. Review the log for unresolved references and confirm the target venue's page and formatting rules.
+The output is `manuscript.pdf`. With Tectonic installed, `tectonic manuscript.tex` also builds the PDF. Review the log for unresolved references and check the venue's formatting rules before submission.
 
-## Evidence for revision
+## Regenerate figures
 
-- [Validation results](../reports/kaggle-validation-2026-12-22.md) cover 30 cases.
-- [Stratified test results](../reports/kaggle-test-2026-12-22.md) cover 48 selected cases.
-- [Answer reliability checks](../reports/kaggle-reliability-2026-12-22.md) cover the updated answer routes and a four-case model smoke test.
-- [Research methods](../docs/research-methods.md) explain the dataset and limitations.
+With Python and ReportLab installed, run
 
-Keep historical results labeled by revision and configuration. The current dataset is author-curated and related cases cross splits. Obtain independent annotations and verify citations and author details before submission.
+```text
+python make_figures.py
+```
+
+The script reads the recorded [validation metrics](../reports/artifacts/validation-2026-12-22/combined_metrics.csv), [test metrics](../reports/artifacts/test-2026-12-22/combined_metrics.csv) and [test confusion matrix](../reports/artifacts/test-2026-12-22/combined_confusion_matrices.csv). The architecture figure describes the corpus workflow.
+
+## Evidence and scope
+
+- [Validation report](../reports/kaggle-validation-2026-12-22.md) covers 30 cases across ten configurations.
+- [Stratified test report](../reports/kaggle-test-2026-12-22.md) covers 48 selected cases across ten configurations.
+- [Reliability report](../reports/kaggle-reliability-2026-12-22.md) covers four synthetic model cases and three direct or live checks on a later revision.
+- [Results gallery](../docs/results-gallery.md) pairs charts with their data. [Research methods](../docs/research-methods.md) explains the sampling and limitations.
+
+The questions and labels were authored for the project, and related groups cross the original split. Decision agreement cannot establish claim-level factual accuracy. Independent annotations and a group-separated evaluation remain necessary for stronger conclusions. Review the author details, citations and venue requirements before submission.
